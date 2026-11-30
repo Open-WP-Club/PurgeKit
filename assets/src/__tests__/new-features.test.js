@@ -110,3 +110,15 @@ test( 'History execution plan links rules, layers and delayed URL causes', async
 	expect( screen.getByText( 'Only if an earlier step failed' ) ).toBeInTheDocument();
 	expect( screen.getByText( 'post #12' ) ).toBeInTheDocument();
 } );
+
+test( 'Dashboard: a stale copy after the last flush is a visible warning, and grouped events are counted', async () => {
+	api.getStatus.mockResolvedValue( {
+		pending: 2, pending_events: 40, mode: 'notify', schedule: 'daily', layers_active: 1, layers_failing: 0, onboarded: true, delayed: 0, recent: [], storm: null, paused: null,
+		last_run: { id: 1, status: 'ok', source: 'manual', created_at: '2026-11-25 10:00:00', verification: { status: 'stale', message: 'Varnish still serves a stale copy of https://a.test/.' } },
+	} );
+	api.getLayers.mockResolvedValue( [] );
+	render( <Dashboard goTo={ () => {} } /> );
+	expect( await screen.findByText( /Visitors may still see an old copy/i ) ).toBeInTheDocument();
+	expect( screen.getByText( /Varnish still serves a stale copy/i ) ).toBeInTheDocument();
+	expect( screen.getByText( /40 events grouped into 2/i ) ).toBeInTheDocument();
+} );

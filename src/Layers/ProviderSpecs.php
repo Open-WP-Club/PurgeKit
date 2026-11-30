@@ -13,7 +13,7 @@ final class ProviderSpecs {
 		return array(
 			// Fastly purging API: https://www.fastly.com/documentation/reference/api/purging/
 			// Checked against the vendor docs on 2026-11-24.
-			'fastly'  => array(
+			'fastly'     => array(
 				'id'          => 'fastly',
 				'label'       => 'Fastly',
 				'tier'        => Tier::CDN,
@@ -66,7 +66,7 @@ final class ProviderSpecs {
 			),
 			// Bunny docs: https://docs.bunny.net/api-reference/core/pull-zone/purge-cache and .../core/purge/purge-url
 			// Checked against the vendor docs on 2026-11-24.
-			'bunny'   => array(
+			'bunny'      => array(
 				'id'          => 'bunny',
 				'label'       => 'Bunny CDN',
 				'tier'        => Tier::CDN,
@@ -107,7 +107,7 @@ final class ProviderSpecs {
 			),
 			// KeyCDN API: https://www.keycdn.com/api (purge is limited to 1 request per second, so URLs go in batches).
 			// Checked against the vendor docs on 2026-11-24.
-			'keycdn'  => array(
+			'keycdn'     => array(
 				'id'          => 'keycdn',
 				'label'       => 'KeyCDN',
 				'tier'        => Tier::CDN,
@@ -148,8 +148,116 @@ final class ProviderSpecs {
 					'requires' => array( 'server', '/keycdn/i' ),
 				),
 			),
+			// CDN77 API v3: https://client.cdn77.com/support/api-reference/v3/jobs/purge-all and .../jobs/purge
+			// Endpoints and the Bearer token checked against api.cdn77.com/v3/docs/v3.json on 2026-11-30.
+			'cdn77'      => array(
+				'id'          => 'cdn77',
+				'label'       => 'CDN77',
+				'tier'        => Tier::CDN,
+				'secrets'     => array( 'CDN77_TOKEN' ),
+				'settings'    => array( 'cdn77_resource_id' ),
+				'fields'      => array(
+					array(
+						'key'     => 'cdn77_resource_id',
+						'kind'    => 'setting',
+						'label'   => 'CDN77 resource ID',
+						'pattern' => '/^\d{1,12}$/',
+					),
+					array(
+						'key'   => 'CDN77_TOKEN',
+						'kind'  => 'secret',
+						'label' => 'CDN77 API token',
+					),
+				),
+				'all'         => array(
+					'method'  => 'POST',
+					'url'     => 'https://api.cdn77.com/v3/cdn/{cdn77_resource_id}/job/purge-all',
+					'headers' => array( 'Authorization' => 'Bearer {CDN77_TOKEN}' ),
+				),
+				'url'         => array(
+					'method'  => 'POST',
+					'url'     => 'https://api.cdn77.com/v3/cdn/{cdn77_resource_id}/job/purge/paths',
+					'headers' => array( 'Authorization' => 'Bearer {CDN77_TOKEN}' ),
+					'body'    => array( 'paths' => '{urls_paths}' ),
+					'batch'   => 100,
+				),
+				'test'        => array(
+					'method'  => 'GET',
+					'url'     => 'https://api.cdn77.com/v3/cdn/{cdn77_resource_id}',
+					'headers' => array( 'Authorization' => 'Bearer {CDN77_TOKEN}' ),
+				),
+				'fingerprint' => array(
+					'header'  => 'x-77-cache',
+					'pattern' => '/HIT/i',
+				),
+			),
+			// Amazon CloudFront invalidations: https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateInvalidation.html
+			// Signed with AWS Signature Version 4 (see AwsSigV4). Use an IAM user that may only call cloudfront:CreateInvalidation
+			// and cloudfront:GetDistribution on this distribution. An invalidation finishes a few minutes after the call.
+			'cloudfront' => array(
+				'id'          => 'cloudfront',
+				'label'       => 'Amazon CloudFront',
+				'tier'        => Tier::CDN,
+				'secrets'     => array( 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY' ),
+				'settings'    => array( 'cloudfront_distribution_id' ),
+				'fields'      => array(
+					array(
+						'key'     => 'cloudfront_distribution_id',
+						'kind'    => 'setting',
+						'label'   => 'CloudFront distribution ID',
+						'pattern' => '/^[A-Z0-9]{8,20}$/',
+					),
+					array(
+						'key'   => 'AWS_ACCESS_KEY_ID',
+						'kind'  => 'secret',
+						'label' => 'AWS access key ID',
+					),
+					array(
+						'key'   => 'AWS_SECRET_ACCESS_KEY',
+						'kind'  => 'secret',
+						'label' => 'AWS secret access key',
+					),
+				),
+				'all'         => array(
+					'method'    => 'POST',
+					'url'       => 'https://cloudfront.amazonaws.com/2020-05-31/distribution/{cloudfront_distribution_id}/invalidation',
+					'body_type' => 'cloudfront',
+					'sign'      => array(
+						'service' => 'cloudfront',
+						'region'  => 'us-east-1',
+						'key'     => 'AWS_ACCESS_KEY_ID',
+						'secret'  => 'AWS_SECRET_ACCESS_KEY',
+					),
+				),
+				'url'         => array(
+					'method'    => 'POST',
+					'url'       => 'https://cloudfront.amazonaws.com/2020-05-31/distribution/{cloudfront_distribution_id}/invalidation',
+					'body_type' => 'cloudfront',
+					'batch'     => 100,
+					'sign'      => array(
+						'service' => 'cloudfront',
+						'region'  => 'us-east-1',
+						'key'     => 'AWS_ACCESS_KEY_ID',
+						'secret'  => 'AWS_SECRET_ACCESS_KEY',
+					),
+				),
+				'test'        => array(
+					'method' => 'GET',
+					'url'    => 'https://cloudfront.amazonaws.com/2020-05-31/distribution/{cloudfront_distribution_id}',
+					'sign'   => array(
+						'service' => 'cloudfront',
+						'region'  => 'us-east-1',
+						'key'     => 'AWS_ACCESS_KEY_ID',
+						'secret'  => 'AWS_SECRET_ACCESS_KEY',
+					),
+				),
+				'fingerprint' => array(
+					'header'  => 'x-cache',
+					'pattern' => '/Hit from cloudfront/i',
+				),
+			),
 			// Sucuri documents only a whole-cache clear; the API host differs between sources (waf / wafx), so confirm on a real account.
-			'sucuri'  => array(
+			'sucuri'     => array(
 				'id'          => 'sucuri',
 				'label'       => 'Sucuri Firewall',
 				'tier'        => Tier::CDN,
@@ -185,7 +293,7 @@ final class ProviderSpecs {
 			// A generic outgoing webhook, for anything without its own layer: a headless front end (Next.js
 			// revalidation, a Netlify or Vercel deploy hook), a custom CDN, an internal service. The URL is a
 			// secret because it often carries a token. Not tied to a vendor, so there are no docs to verify against.
-			'webhook' => array(
+			'webhook'    => array(
 				'id'       => 'webhook',
 				'label'    => 'Custom webhook',
 				'tier'     => Tier::CDN,

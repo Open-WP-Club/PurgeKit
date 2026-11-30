@@ -67,4 +67,28 @@ final class QueueTest extends TestCase {
 		$this->assertEquals( $q->peek(), $q->drain() );
 		$this->assertSame( 0, $q->count() );
 	}
+
+	public function test_a_bulk_import_turns_into_one_site_wide_change_instead_of_thousands_of_rows(): void {
+		$store = new FakeStore();
+		$q     = new Queue( $store );
+		for ( $id = 1; $id <= Queue::MAX_ROWS + 500; $id++ ) {
+			$q->add( Change::forUrls( 'post', array(), array( 'post_id' => $id ) ) );
+		}
+		$this->assertSame( 1, $q->count() );
+		$this->assertLessThanOrEqual( Queue::MAX_ROWS, count( $store->data['queue'] ) );
+		$this->assertSame( Queue::MAX_ROWS + 500, $q->events() );
+		$out = $q->drain();
+		$this->assertCount( 1, $out );
+		$this->assertTrue( $out[0]->site_wide );
+		$this->assertSame( 0, $q->events(), 'Draining starts the count again.' );
+	}
+
+	public function test_events_count_repeats_that_were_folded_together(): void {
+		$q = new Queue( new FakeStore() );
+		$q->add( Change::forUrls( 'post', array( 'https://a.test/x' ) ) );
+		$q->add( Change::forUrls( 'post', array( 'https://a.test/x' ) ) );
+		$q->add( Change::forUrls( 'post', array( 'https://a.test/x' ) ) );
+		$this->assertSame( 1, $q->count() );
+		$this->assertSame( 3, $q->events() );
+	}
 }

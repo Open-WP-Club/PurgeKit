@@ -4,3 +4,6 @@ node_modules/
 build/
 *.zip
 .phpunit.result.cache
+.auth/
+test-results/
+playwright-report/

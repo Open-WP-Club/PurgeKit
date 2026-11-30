@@ -33,4 +33,14 @@ final class SecretsTest extends TestCase {
 		( new Secrets( $store, 'one' ) )->set( 'X', 'secret' );
 		$this->assertNull( ( new Secrets( $store, 'two' ) )->get( 'X' ) );
 	}
+
+	public function test_a_secret_saved_under_other_salts_is_reported_as_unreadable(): void {
+		$store = new FakeStore();
+		( new Secrets( $store, 'old-salt' ) )->set( 'FASTLY_TOKEN', 'abc' );
+		( new Secrets( $store, 'old-salt' ) )->set( 'BUNNY_ACCESS_KEY', 'def' );
+		$now = new Secrets( $store, 'new-salt' );
+		$this->assertFalse( $now->has( 'FASTLY_TOKEN' ) );
+		$this->assertSame( array( 'FASTLY_TOKEN', 'BUNNY_ACCESS_KEY' ), $now->unreadable( array( 'FASTLY_TOKEN', 'BUNNY_ACCESS_KEY', 'NEVER_SAVED' ) ) );
+		$this->assertSame( array(), ( new Secrets( $store, 'old-salt' ) )->unreadable( array( 'FASTLY_TOKEN', 'NEVER_SAVED' ) ) );
+	}
 }

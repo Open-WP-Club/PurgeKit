@@ -4,6 +4,9 @@ namespace PurgeKit\Core;
 final class Queue {
 	private const KEY = 'queue';
 
+	/** Past this many different pending changes (a bulk import) the queue turns into one site-wide change. */
+	public const MAX_ROWS = 300;
+
 	public function __construct( private Store $store ) {}
 
 	public function add( Change $change ): void {
@@ -15,17 +18,38 @@ final class Queue {
 			'context'   => $change->context,
 		);
 		$now   = time();
+		$this->store->set( 'queue_events', $this->events() + 1 );
 		if ( ! $items || (int) $this->store->get( 'queue_first_at', 0 ) <= 0 ) {
 			$this->store->set( 'queue_first_at', $now );
 		}
 		$this->store->set( 'queue_last_at', $now );
 		foreach ( $items as $existing ) {
+			if ( 'queue_overflow' === $existing['type'] ) {
+				return; // Everything is purged anyway.
+			}
 			if ( $existing['site_wide'] === $row['site_wide'] && $existing['urls'] === $row['urls'] && $existing['type'] === $row['type'] && ( $existing['context'] ?? array() ) == $row['context'] ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- array order is irrelevant here.
 				return;
 			}
 		}
-		$items[] = $row;
+		if ( count( $items ) >= self::MAX_ROWS ) {
+			// Keeping and rewriting thousands of rows on every save would slow the import down more than a full purge costs.
+			$items = array(
+				array(
+					'type'      => 'queue_overflow',
+					'urls'      => array(),
+					'site_wide' => true,
+					'context'   => array( 'rows' => count( $items ) ),
+				),
+			);
+		} else {
+			$items[] = $row;
+		}
 		$this->store->set( self::KEY, $items );
+	}
+
+	/** How many changes were reported since the last flush, before duplicates were folded together. */
+	public function events(): int {
+		return max( 0, (int) $this->store->get( 'queue_events', 0 ) );
 	}
 
 	public function count(): int {
@@ -42,6 +66,7 @@ final class Queue {
 		$this->store->delete( self::KEY );
 		$this->store->delete( 'queue_first_at' );
 		$this->store->delete( 'queue_last_at' );
+		$this->store->delete( 'queue_events' );
 		return $changes;
 	}
 

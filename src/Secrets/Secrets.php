@@ -23,6 +23,17 @@ final class Secrets {
 		return null !== $this->get( $name );
 	}
 
+	/**
+	 * Names saved here that can no longer be read, normally because the site's security keys (salts) changed.
+	 * A name fixed by a constant is fine. Such a secret has to be entered again.
+	 *
+	 * @param string[] $names
+	 * @return string[]
+	 */
+	public function unreadable( array $names ): array {
+		return array_values( array_filter( $names, fn( string $n ) => ! $this->has( $n ) && null !== $this->store->get( 'secret_' . $n ) ) );
+	}
+
 	public function set( string $name, string $plain ): void {
 		$nonce  = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
 		$cipher = sodium_crypto_secretbox( $plain, $nonce, $this->key() );

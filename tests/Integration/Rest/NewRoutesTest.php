@@ -69,7 +69,7 @@ final class NewRoutesTest extends \WP_UnitTestCase {
 			$this->assertIsArray( $d[ $key ], $key );
 		}
 		$this->svc->flusher->flushAll( 'manual' );
-		$layer = $this->svc->registry->active()[0]->id();
+		$layer = $this->svc->registry->cacheLayers()[0]->id(); // OPcache is always listed now, but only joins a full purge when switched on.
 		$this->assertGreaterThan( 0, count( $this->call( 'GET', '/history', array( 'layer' => $layer ) )->get_data()['items'] ) );
 		$none = $this->call( 'GET', '/history', array( 'layer' => 'no-such-layer' ) )->get_data();
 		$this->assertSame( 0, $none['total'] );
@@ -83,18 +83,14 @@ final class NewRoutesTest extends \WP_UnitTestCase {
 	}
 
 	public function test_a_failing_layer_is_named_and_a_switched_off_one_is_listed_apart(): void {
-		$this->svc->store->set( 'opcache_enabled', true );
-		$this->svc->store->set( 'apcu_enabled', true );
-		$broken = 'opcache';
-		$off    = 'apcu';
+		$broken = 'transients';
+		$off    = 'object-cache';
 		$this->record_layer( $broken, 'failed' );
 		$this->record_layer( $off, 'failed' );
 		$before = $this->call( 'GET', '/status' )->get_data();
 		$this->svc->settings->update( array( 'disabled_layers' => array( $off ) ) );
 		$d = $this->call( 'GET', '/status' )->get_data();
 		$this->svc->settings->update( array( 'disabled_layers' => array() ) );
-		$this->svc->store->delete( 'opcache_enabled' );
-		$this->svc->store->delete( 'apcu_enabled' );
 
 		$this->assertSame( $before['layers_active'] - 1, $d['layers_active'], 'A switched-off layer is not active.' );
 		$this->assertSame( array( $broken ), array_column( $d['failing_layers'], 'id' ) );

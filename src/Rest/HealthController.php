@@ -31,7 +31,7 @@ final class HealthController extends AbstractController {
 		$s    = $this->services;
 		$now  = time();
 		$last = $s->store->get( 'last_run' );
-		$all  = Health::checks( is_array( $last ) ? $last : null, $s->guard->reason(), count( $s->registry->active() ) );
+		$all  = Health::checks( is_array( $last ) ? $last : null, $s->guard->reason(), count( $s->registry->cacheLayers() ) );
 		// The "everything is fine" line is replaced by the detailed checks below.
 		$all = array_values( array_filter( $all, static fn( $c ) => 'ok' !== $c['id'] ) );
 
@@ -40,6 +40,8 @@ final class HealthController extends AbstractController {
 			$names[ $l->id() ] = $l->label();
 		}
 		array_push( $all, ...Audit::failingLayers( $s->history->lastPerLayer(), $names ) );
+
+		$all[] = Audit::unreadableSecrets( $s->secrets->unreadable( $s->secretNames() ) );
 
 		$key   = (string) $s->secrets->get( 'WEBHOOK_KEY' );
 		$at    = $s->store->get( 'webhook_key_at' );

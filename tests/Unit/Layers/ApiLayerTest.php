@@ -94,6 +94,54 @@ final class ApiLayerTest extends TestCase {
 		$this->assertSame( 'application/json', $req['args']['headers']['Content-Type'] );
 	}
 
+	public function test_cdn77_purges_by_path_in_batches_with_a_bearer_token(): void {
+		$l = $this->layer( 'cdn77', array( 'cdn77_resource_id' => '123456' ) );
+		$l->purgeAll();
+		$this->assertSame( 'https://api.cdn77.com/v3/cdn/123456/job/purge-all', $this->http->requests[0]['url'] );
+		$this->assertSame( 'Bearer SECRET_CDN77_TOKEN', $this->http->requests[0]['args']['headers']['Authorization'] );
+		$l->purgeUrls( array( 'https://a.test/blog/?p=1', 'https://a.test/' ) );
+		$req = $this->http->requests[1];
+		$this->assertSame( 'https://api.cdn77.com/v3/cdn/123456/job/purge/paths', $req['url'] );
+		$this->assertSame( array( 'paths' => array( '/blog/?p=1', '/' ) ), json_decode( $req['args']['body'], true ) );
+		$this->assertTrue( \PurgeKit\Layers\ProviderSpecs::accepts( 'cdn77_resource_id', '123456' ) );
+		$this->assertFalse( \PurgeKit\Layers\ProviderSpecs::accepts( 'cdn77_resource_id', '1/../2' ) );
+	}
+
+	public function test_cloudfront_sends_a_signed_invalidation_for_paths_or_everything(): void {
+		$l = $this->layer( 'cloudfront', array( 'cloudfront_distribution_id' => 'E2ABCDEF12345', 'AWS_ACCESS_KEY_ID' => 'AKIDTEST', 'AWS_SECRET_ACCESS_KEY' => 'topsecret' ) );
+		$l->purgeAll();
+		$all = $this->http->requests[0];
+		$this->assertSame( 'POST', $all['method'] );
+		$this->assertSame( 'https://cloudfront.amazonaws.com/2020-05-31/distribution/E2ABCDEF12345/invalidation', $all['url'] );
+		$this->assertStringContainsString( '<Path>/*</Path>', $all['args']['body'] );
+		$this->assertSame( 'application/xml', $all['args']['headers']['Content-Type'] );
+		$this->assertMatchesRegularExpression( '#^AWS4-HMAC-SHA256 Credential=AKIDTEST/\d{8}/us-east-1/cloudfront/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=[0-9a-f]{64}$#', $all['args']['headers']['Authorization'] );
+		$this->assertArrayHasKey( 'x-amz-date', $all['args']['headers'] );
+		$this->assertArrayNotHasKey( 'host', $all['args']['headers'] );
+		$this->assertStringNotContainsString( 'topsecret', json_encode( $all ) );
+
+		$l->purgeUrls( array( 'https://a.test/a/?x=1&y=2', 'https://a.test/b/' ) );
+		$body = $this->http->requests[1]['args']['body'];
+		$this->assertStringContainsString( '<Quantity>2</Quantity>', $body );
+		$this->assertStringContainsString( '<Path>/a/?x=1&amp;y=2</Path>', $body );
+		$this->assertNotSame( $all['args']['body'], $body );
+	}
+
+	public function test_cloudfront_reads_the_xml_error_message(): void {
+		$l = $this->layer( 'cloudfront', array( 'cloudfront_distribution_id' => 'E2ABCDEF12345' ) );
+		$this->http->queue( new HttpResponse( 403, '<ErrorResponse><Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match.</Message></Error></ErrorResponse>' ) );
+		$r = $l->purgeAll();
+		$this->assertSame( LayerResult::FAILED, $r->status );
+		$this->assertStringContainsString( 'signature we calculated', $r->message );
+	}
+
+	public function test_cloudfront_read_only_check_is_a_signed_get(): void {
+		$l = $this->layer( 'cloudfront', array( 'cloudfront_distribution_id' => 'E2ABCDEF12345' ) );
+		$this->assertSame( LayerResult::OK, $l->test()->status );
+		$this->assertSame( 'GET', $this->http->requests[0]['method'] );
+		$this->assertStringContainsString( 'SignedHeaders=host;x-amz-date', $this->http->requests[0]['args']['headers']['Authorization'] );
+	}
+
 	public function test_sucuri_is_form_encoded_and_url_purge_falls_back_to_purge_all(): void {
 		$l = $this->layer( 'sucuri' );
 		$l->purgeUrls( array( 'https://a.test/x' ) );

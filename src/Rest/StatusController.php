@@ -51,6 +51,7 @@ final class StatusController extends AbstractController {
 			'warming'        => $s->warmer->progress(),
 			'auto_due'       => wp_next_scheduled( \PurgeKit\Wp\AutoRunner::HOOK ),
 			'pending'        => $s->queue->count(),
+			'pending_events' => $s->queue->events(),
 			'mode'           => $s->settings->mode(),
 			'schedule'       => $s->settings->schedule(),
 			'layers_active'  => count( $active ),

@@ -88,8 +88,10 @@ final class Executor {
 	private function select( ?array $only ): array {
 		$layers = $this->registry->active();
 		if ( null !== $only ) {
-			$layers = array_values( array_filter( $layers, static fn( $l ) => in_array( $l->id(), $only, true ) ) );
+			return array_values( array_filter( $layers, static fn( $l ) => in_array( $l->id(), $only, true ) ) );
 		}
+		// No layer was chosen: layers that are opt-in for a full purge stay out unless Settings includes them.
+		$layers = array_values( array_filter( $layers, static fn( $l ) => ! $l instanceof \PurgeKit\Layers\OptInPurge || $l->inFullPurge() ) );
 		return $layers;
 	}
 }

@@ -175,6 +175,15 @@ export default function Dashboard( { goTo = () => {} } ) {
 					<Button variant="secondary" onClick={ resume }>{ status.storm.paused ? __( 'Resume automatic flushing', 'purgekit' ) : __( 'Dismiss', 'purgekit' ) }</Button>
 				</div>
 			) }
+			{ last?.verification?.status === 'stale' && (
+				<div className="purgekit-banner is-warn" role="alert">
+					<div>
+						<strong>{ __( 'Visitors may still see an old copy.', 'purgekit' ) }</strong>{ ' ' }
+						{ last.verification.message }
+					</div>
+					<Button variant="secondary" onClick={ () => goTo( 'history' ) }>{ __( 'Open History', 'purgekit' ) }</Button>
+				</div>
+			) }
 			{ status.paused && (
 				<div className="purgekit-banner">
 					<div>
@@ -198,7 +207,7 @@ export default function Dashboard( { goTo = () => {} } ) {
 				</Tile>
 				<Tile
 					title={ __( 'Waiting', 'purgekit' ) }
-					hint={ sprintf( /* translators: %s: mode */ __( 'Mode: %s', 'purgekit' ), MODE_LABEL[ status.mode ] || status.mode ) + ( status.delayed > 0 ? ' · ' + sprintf( /* translators: %d: number of postponed steps */ __( '%d postponed', 'purgekit' ), status.delayed ) : '' ) }
+					hint={ sprintf( /* translators: %s: mode */ __( 'Mode: %s', 'purgekit' ), MODE_LABEL[ status.mode ] || status.mode ) + ( status.pending_events > status.pending ? ' · ' + sprintf( /* translators: 1: number of saves and edits, 2: number of pending changes */ __( '%1$d events grouped into %2$d', 'purgekit' ), status.pending_events, status.pending ) : '' ) + ( status.delayed > 0 ? ' · ' + sprintf( /* translators: %d: number of postponed steps */ __( '%d postponed', 'purgekit' ), status.delayed ) : '' ) }
 				>
 					<strong className="purgekit-tile__number">{ status.pending }</strong>
 					<span className="purgekit-layer__when">{ __( 'pending changes', 'purgekit' ) }</span>
@@ -207,6 +216,14 @@ export default function Dashboard( { goTo = () => {} } ) {
 
 			{ status.warming && <section className="purgekit-card" aria-live="polite">
 				<h2>{ __( 'Cache warming', 'purgekit' ) }</h2>
+				{ status.warming.pending + status.warming.successful + status.warming.failed > 0 && (
+					<progress
+						className="purgekit-progress"
+						aria-label={ __( 'Cache warming progress', 'purgekit' ) }
+						max={ status.warming.pending + status.warming.successful + status.warming.failed }
+						value={ status.warming.successful + status.warming.failed }
+					/>
+				) }
 				<p>{ sprintf( /* translators: 1: pending URLs, 2: successful URLs, 3: failed URLs, 4: retries */ __( '%1$d waiting · %2$d successful · %3$d failed · %4$d retries', 'purgekit' ), status.warming.pending, status.warming.successful, status.warming.failed, status.warming.retries ) }</p>
 				{ status.warming.pending > 0 && <p>{ __( 'Next batch', 'purgekit' ) }: { new Date( status.warming.next_at * 1000 ).toLocaleString() }</p> }
 				{ status.auto_due && <p>{ __( 'Automatic purge scheduled for', 'purgekit' ) }: { new Date( status.auto_due * 1000 ).toLocaleString() }</p> }

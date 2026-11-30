@@ -168,6 +168,41 @@ final class Catalog {
 				static fn( array $headers, string $body = '' ) => Fingerprint::header( 'wpo-cache-status', '/^cached$/i', 'WP-Optimize page cache' )( $headers )
 					?? Fingerprint::body( '/Cached by WP-Optimize/', 'WP-Optimize page cache' )( $headers, $body )
 			),
+			// Hummingbird: WPMU DEV's developer docs (wpmudev.com/docs/api-plugin-development/hummingbird-api-docs/) document
+			// do_action( 'wphb_clear_page_cache', $post_id ); without an ID the whole page cache is cleared. Added on 2026-11-30. Its pages are not recognised in the Inspector (no documented marker).
+			new CallbackLayer(
+				'hummingbird',
+				'Hummingbird',
+				Tier::PLUGIN,
+				static fn() => defined( 'WPHB_VERSION' ),
+				static function () {
+					do_action( 'wphb_clear_page_cache' );
+				},
+				static function ( array $urls ) {
+					foreach ( $urls as $url ) {
+						$id = function_exists( 'url_to_postid' ) ? (int) url_to_postid( $url ) : 0;
+						0 < $id ? do_action( 'wphb_clear_page_cache', $id ) : do_action( 'wphb_clear_page_cache' ); // Archives and the home page have no post ID.
+					}
+				}
+			),
+			// NitroPack: nitropack_sdk_purge( $url, $tag, $reason ) is the function NitroPack's own support recommends for custom code
+			// (wordpress.org support thread "Custom caching code compatibility with NitroPack"); called without a URL it purges everything.
+			// Guarded, so a NitroPack version without it fails loudly. Added on 2026-11-30.
+			new CallbackLayer(
+				'nitropack',
+				'NitroPack',
+				Tier::PLUGIN,
+				static fn() => function_exists( 'nitropack_sdk_purge' ),
+				static function () {
+					nitropack_sdk_purge( null, null, 'PurgeKit full purge' );
+				},
+				static function ( array $urls ) {
+					foreach ( $urls as $url ) {
+						nitropack_sdk_purge( $url, null, 'PurgeKit URL purge' );
+					}
+				},
+				Fingerprint::header( 'x-nitro-cache', '/hit/i', 'NitroPack' )
+			),
 			// FlyingPress: the documented PHP API, docs.flyingpress.com "Programmatically Purge and Preload Cache".
 			// purge_everything() also removes the optimised assets, which is what "everything" has to mean here.
 			new CallbackLayer(
@@ -281,7 +316,8 @@ final class Catalog {
 
 	/**
 	 * Files that page builders and minifiers generate (CSS, JS). They are not tied to one page, so they
-	 * are only cleared when everything is purged, and only when the site owner switched this on.
+	 * are shown whenever the plugin is installed and can be cleared on their own. A purge of everything
+	 * only includes them when the site owner switched this on.
 	 *
 	 * Autoptimize (`autoptimizeCache::clearall()`, the call its own WP-CLI command makes) and Beaver Builder
 	 * (`FLBuilderModel::delete_asset_cache_for_all_posts()`, recommended by its support) were confirmed in
@@ -290,7 +326,7 @@ final class Catalog {
 	 * documentation. Each call is guarded and throws when the method is missing, so a mistake shows as a
 	 * failed layer instead of silently doing nothing.
 	 *
-	 * @param callable(): bool $enabled
+	 * @param callable(): bool $enabled Whether a purge of everything includes these layers.
 	 * @return CallbackLayer[]
 	 */
 	public static function assetLayers( callable $enabled ): array {
@@ -298,11 +334,12 @@ final class Catalog {
 			$id,
 			$label,
 			Tier::PLUGIN,
-			static fn() => $enabled() && $installed(),
+			$installed,
 			$clear,
 			null,
 			null,
-			true
+			true,
+			$enabled
 		);
 		return array(
 			$layer(

@@ -17,6 +17,13 @@ final class AuditTest extends TestCase {
 		$this->assertSame( Health::GOOD, Audit::webhookKey( true, 40, $now - 10 * self::DAY, $now )['status'] );
 	}
 
+	public function test_unreadable_secrets_are_critical_and_named(): void {
+		$this->assertNull( Audit::unreadableSecrets( array() ) );
+		$c = Audit::unreadableSecrets( array( 'CLOUDFLARE_TOKEN', 'FASTLY_TOKEN' ) );
+		$this->assertSame( Health::CRITICAL, $c['status'] );
+		$this->assertStringContainsString( 'CLOUDFLARE_TOKEN, FASTLY_TOKEN', $c['description'] );
+	}
+
 	public function test_cloudflare(): void {
 		$now = 1000 * self::DAY;
 		$ok  = array( 'status' => 'active', 'expires_on' => null );

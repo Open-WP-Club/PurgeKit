@@ -7,10 +7,10 @@ use PurgeKit\Core\Store;
 
 /**
  * Empties APCu, PHP's shared in-memory data cache. APCu is shared by everything on the same PHP pool,
- * so this also drops other applications' entries; that is why it is off until switched on, and why it
- * only runs when everything is purged. Like OPcache it is per PHP pool and not reachable from WP-CLI.
+ * so this also drops other applications' entries; that is why a purge of everything only includes it
+ * when switched on in Settings. It is shown whenever APCu is active and can be emptied on its own. Like OPcache it is per PHP pool and not reachable from WP-CLI.
  */
-final class ApcuLayer extends AbstractLayer implements Metrics {
+final class ApcuLayer extends AbstractLayer implements Metrics, OptInPurge {
 	/** @param bool|null $cli Whether this is the command line; null looks at PHP itself. */
 	public function __construct( private Store $settings, private Apcu $apcu, private ?bool $cli = null ) {}
 
@@ -31,6 +31,10 @@ final class ApcuLayer extends AbstractLayer implements Metrics {
 	}
 
 	public function detect(): bool {
+		return null !== $this->apcu->status();
+	}
+
+	public function inFullPurge(): bool {
 		return (bool) $this->settings->get( 'apcu_enabled', false );
 	}
 

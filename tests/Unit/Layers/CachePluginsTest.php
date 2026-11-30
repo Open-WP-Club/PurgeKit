@@ -126,4 +126,24 @@ final class CachePluginsTest extends TestCase {
 		Monkey\Functions\expect( 'pantheon_wp_clear_edge_paths' )->once()->with( array( '/blog/', '/' ) );
 		$layer->purgeUrls( array( 'https://a.test/blog/', 'https://a.test/blog/?x=1', 'https://a.test/' ) );
 	}
+
+	public function test_hummingbird_clears_by_post_id_and_falls_back_to_everything_for_archives(): void {
+		$layer = $this->find( 'hummingbird' );
+		$this->assertTrue( $layer->detect() );
+		Monkey\Functions\when( 'url_to_postid' )->alias( static fn( $url ) => 'https://a.test/post/' === $url ? 42 : 0 );
+		Monkey\Actions\expectDone( 'wphb_clear_page_cache' )->times( 3 );
+		$layer->purgeAll();
+		$this->assertSame( LayerResult::OK, $layer->purgeUrls( array( 'https://a.test/post/', 'https://a.test/category/news/' ) )->status );
+	}
+
+	public function test_nitropack_purges_one_url_or_everything_through_its_sdk_function(): void {
+		$GLOBALS['purgekit_nitropack_calls'] = array();
+		$layer = $this->find( 'nitropack' );
+		$this->assertTrue( $layer->detect() );
+		$layer->purgeAll();
+		$layer->purgeUrls( array( 'https://a.test/x/' ) );
+		$this->assertSame( null, $GLOBALS['purgekit_nitropack_calls'][0][0] );
+		$this->assertSame( 'https://a.test/x/', $GLOBALS['purgekit_nitropack_calls'][1][0] );
+		$this->assertSame( Tier::PLUGIN, $layer->tier() );
+	}
 }

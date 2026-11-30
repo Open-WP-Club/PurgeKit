@@ -1096,3 +1096,11 @@
 .purgekit-compare__gaps li {
 	padding: 6px 0;
 }
+
+.purgekit-progress {
+	display: block;
+	width: 100%;
+	max-width: 420px;
+	height: 8px;
+	margin: 0 0 8px;
+}

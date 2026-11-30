@@ -19,18 +19,23 @@ const hashTarget = () => {
 
 export default function App() {
 	const [ target, setTarget ] = useState( hashTarget );
-	const [ wizard, setWizard ] = useState( false );
+	const [ wizard, setWizard ] = useState( null ); // null until the status says whether setup is still due, so the tabs do not flash first.
 	const [ epoch, setEpoch ] = useState( 0 );
+	// Bumped only when the address changes from outside (a link to another tab), never when a tab is chosen: remounting the tabs would drop keyboard focus.
+	const [ nav, setNav ] = useState( 0 );
 
 	useEffect( () => {
-		const onHash = () => setTarget( hashTarget() );
+		const onHash = () => {
+			setTarget( hashTarget() );
+			setNav( ( n ) => n + 1 );
+		};
 		window.addEventListener( 'hashchange', onHash );
 		return () => window.removeEventListener( 'hashchange', onHash );
 	}, [] );
 
 	// First run: show the short setup until it was finished or skipped.
 	useEffect( () => {
-		getStatus().then( ( s ) => setWizard( s && s.onboarded === false ) ).catch( () => {} );
+		getStatus().then( ( s ) => setWizard( !! s && s.onboarded === false ) ).catch( () => setWizard( false ) );
 	}, [] );
 
 	/** "settings:alerts" opens the Settings tab on its Alerts section. */
@@ -62,9 +67,9 @@ export default function App() {
 						setEpoch( ( e ) => e + 1 );
 					} }
 				/> }
-			{ ! wizard && (
+			{ false === wizard && (
 			<TabPanel
-				key={ `${ known }-${ epoch }` }
+				key={ `${ nav }-${ epoch }` }
 				tabs={ TABS }
 				initialTabName={ known }
 				onSelect={ ( name ) => {

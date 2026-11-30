@@ -134,10 +134,31 @@ final class RestTest extends \WP_UnitTestCase {
 		wp_set_current_user( $this->admin );
 		$key = $this->call( 'POST', '/settings/webhook-key/rotate' )->get_data()['key'];
 		wp_set_current_user( 0 );
-		$res = $this->call( 'POST', '/webhook/flush', array(), array( 'X-PurgeKit-Key' => $key ) );
+		$res = $this->call( 'POST', '/webhook/flush', array( 'all' => true ), array( 'X-PurgeKit-Key' => $key ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 'ok', $res->get_data()['status'] );
 		$this->assertSame( 'webhook', $this->svc->history->recent( 1, 0 )[0]['source'] );
+	}
+
+	public function test_webhook_refuses_a_request_that_does_not_say_what_to_purge(): void {
+		wp_set_current_user( $this->admin );
+		$key = $this->call( 'POST', '/settings/webhook-key/rotate' )->get_data()['key'];
+		wp_set_current_user( 0 );
+		$res = $this->call( 'POST', '/webhook/flush', array(), array( 'X-PurgeKit-Key' => $key ) );
+		$this->assertSame( 400, $res->get_status() );
+		$this->assertSame( 'purgekit_scope_required', $res->get_data()['code'] );
+	}
+
+	public function test_webhook_locks_a_caller_out_after_repeated_wrong_keys(): void {
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		$this->svc->store->delete( 'webhook_failures' );
+		for ( $i = 0; $i < 10; $i++ ) {
+			$this->assertSame( 403, $this->call( 'POST', '/webhook/flush', array( 'all' => true ), array( 'X-PurgeKit-Key' => 'wrong' ) )->get_status() );
+		}
+		$this->assertSame( 429, $this->call( 'POST', '/webhook/flush', array( 'all' => true ), array( 'X-PurgeKit-Key' => 'wrong' ) )->get_status() );
+		$this->svc->store->delete( 'webhook_failures' );
+		unset( $_SERVER['REMOTE_ADDR'] );
 	}
 
 	public function test_rotate_replaces_key(): void {
@@ -301,7 +322,8 @@ final class RestTest extends \WP_UnitTestCase {
 		$obj    = array_values( array_filter( $layers, static fn( $l ) => 'object-cache' === $l['id'] ) )[0];
 		$this->assertSame( 'Object cache', $obj['tier_label'] );
 		$this->assertSame( 'ok', $obj['last']['status'] );
-		$this->assertSame( 1, $obj['order'] );
+		$detected = array_values( array_filter( $layers, static fn( $l ) => null !== $l['order'] ) );
+		$this->assertSame( array_search( 'object-cache', array_column( $detected, 'id' ), true ) + 1, $obj['order'], 'Order is the position among detected layers, inside to outside.' );
 		$this->assertSame( 'admin-layer', $obj['last']['source'] );
 
 		$undetected = array_values( array_filter( $layers, static fn( $l ) => ! $l['detected'] ) );

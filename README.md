@@ -29,7 +29,7 @@ Free and open source (GPL-2.0-or-later). No paid tier, no telemetry.
 
 ### Supported layers
 
-Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Cloudflare, Fastly, Bunny CDN, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder, Autoptimize, Perfmatters and Oxygen (universal CSS) files can be cleared too (opt-in).
+Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder, Autoptimize, Perfmatters and Oxygen (universal CSS) files can be cleared too (opt-in).
 
 ## Install
 
@@ -95,8 +95,24 @@ Create a key in Settings → PurgeKit, then:
 curl -X POST https://example.com/wp-json/purgekit/v1/webhook/flush \
   -H "X-PurgeKit-Key: <key>" \
   -H "Content-Type: application/json" \
-  -d '{"urls":["https://example.com/page/"]}'   # body optional; omit to purge everything
+  -d '{"urls":["https://example.com/page/"]}'   # or '{"all":true}' to purge everything
 ```
+
+A request must say what to purge: `urls`, or `"all": true`. A body with neither is refused (400), so a deploy script with a typo cannot empty the cache. Callers that relied on the empty body can restore the old behaviour with `add_filter( 'purgekit_webhook_allow_empty', '__return_true' );`.
+
+After 10 wrong keys from one address the webhook answers 429 for 15 minutes.
+
+**Signed requests.** Instead of sending the key, sign the request so it cannot be replayed:
+
+```bash
+BODY='{"all":true}'; TS=$(date +%s)
+SIG="sha256=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "<key>" | sed 's/^.* //')"
+curl -X POST https://example.com/wp-json/purgekit/v1/webhook/flush \
+  -H "X-PurgeKit-Timestamp: $TS" -H "X-PurgeKit-Signature: $SIG" \
+  -H "Content-Type: application/json" -d "$BODY"
+```
+
+A signature is valid for 5 minutes and only once.
 
 ### Developer hooks
 

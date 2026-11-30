@@ -3,7 +3,7 @@ namespace PurgeKit\Layers;
 
 use PurgeKit\Core\LayerResult;
 
-final class CallbackLayer extends AbstractLayer implements ServesFromCache {
+final class CallbackLayer extends AbstractLayer implements ServesFromCache, OptInPurge {
 	/** @var callable */
 	private $detect;
 	/** @var callable */
@@ -12,6 +12,8 @@ final class CallbackLayer extends AbstractLayer implements ServesFromCache {
 	private $purge_urls;
 	/** @var callable|null */
 	private $fingerprint;
+	/** @var callable|null */
+	private $in_full_purge;
 
 	public function __construct(
 		private string $id,
@@ -21,12 +23,14 @@ final class CallbackLayer extends AbstractLayer implements ServesFromCache {
 		callable $purge_all,
 		?callable $purge_urls = null,
 		?callable $fingerprint = null,
-		private bool $all_only = false
+		private bool $all_only = false,
+		?callable $in_full_purge = null
 	) {
-		$this->fingerprint = $fingerprint;
-		$this->detect      = $detect;
-		$this->purge_all   = $purge_all;
-		$this->purge_urls  = $purge_urls;
+		$this->in_full_purge = $in_full_purge;
+		$this->fingerprint   = $fingerprint;
+		$this->detect        = $detect;
+		$this->purge_all     = $purge_all;
+		$this->purge_urls    = $purge_urls;
 	}
 
 	public function id(): string {
@@ -40,6 +44,10 @@ final class CallbackLayer extends AbstractLayer implements ServesFromCache {
 	}
 	public function detect(): bool {
 		return (bool) ( $this->detect )();
+	}
+
+	public function inFullPurge(): bool {
+		return null === $this->in_full_purge || (bool) ( $this->in_full_purge )();
 	}
 
 	public function servedFrom( array $headers, string $body = '' ): ?string {

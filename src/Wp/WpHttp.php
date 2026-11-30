@@ -18,23 +18,26 @@ final class WpHttp implements Http {
 			}
 			return $out;
 		}
-		$requests = array();
+		// Same switch WordPress uses for loopback requests, so self-signed local sites still warm.
+		// It applies to this site's own address only: any other host keeps normal certificate checks.
+		$local_verify = apply_filters( 'https_local_ssl_verify', false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$requests     = array();
 		foreach ( $urls as $i => $url ) {
+			$verify         = self::is_own_host( $url ) ? (bool) $local_verify : true;
 			$requests[ $i ] = array(
 				'url'     => $url,
 				'type'    => $method,
 				'headers' => $args['headers'] ?? array(),
+				'options' => array( 'verify' => $verify ? \WpOrg\Requests\Requests::get_certificate_path() : false ),
 			);
 		}
-		// Same switch WordPress uses for loopback requests, so self-signed local sites still warm.
-		$verify  = apply_filters( 'https_local_ssl_verify', false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$results = \WpOrg\Requests\Requests::request_multiple(
 			$requests,
 			array(
 				'follow_redirects' => (int) ( $args['redirection'] ?? 5 ) > 0,
 				'timeout'          => (int) ( $args['timeout'] ?? 15 ),
 				'connect_timeout'  => 5,
-				'verify'           => $verify ? \WpOrg\Requests\Requests::get_certificate_path() : false,
+				'verify'           => \WpOrg\Requests\Requests::get_certificate_path(),
 			)
 		);
 		foreach ( $urls as $i => $url ) {
@@ -59,5 +62,12 @@ final class WpHttp implements Http {
 			(string) wp_remote_retrieve_body( $response ),
 			is_object( $headers ) && method_exists( $headers, 'getAll' ) ? $headers->getAll() : (array) $headers
 		);
+	}
+
+	/** Whether the address is this site's own host (what WordPress treats as a loopback request). */
+	private static function is_own_host( string $url ): bool {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		$own  = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		return '' !== $host && ( $host === $own || in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true ) );
 	}
 }

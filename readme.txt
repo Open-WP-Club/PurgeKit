@@ -4,7 +4,7 @@ Tags: cache, purge cache, clear cache, cloudflare, varnish
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,7 +35,7 @@ PurgeKit notices when your site changes, then clears every cache layer it finds,
 
 **Supported layers**
 
-Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Cloudflare, Fastly, Bunny CDN, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder and Autoptimize files can be cleared too (opt-in).
+Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder and Autoptimize files can be cleared too (opt-in).
 
 **Developers**
 
@@ -82,9 +82,34 @@ When you configure Cloudflare, PurgeKit sends your API token and either a "purge
 * [Cloudflare Terms of Use](https://www.cloudflare.com/website-terms/)
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
+= Amazon CloudFront =
+
+When you configure CloudFront, PurgeKit sends a signed invalidation request (the paths to purge, signed with your access key; the secret key is never sent) to the CloudFront API (cloudfront.amazonaws.com) every time it flushes.
+
+* [AWS Customer Agreement](https://aws.amazon.com/agreement/)
+* [AWS Privacy Notice](https://aws.amazon.com/privacy/)
+
+= CDN77 =
+
+When you configure CDN77, PurgeKit sends your API token and either a "purge everything" request or a list of page paths to the CDN77 API (api.cdn77.com) every time it flushes.
+
+* [CDN77 Terms and Conditions](https://www.cdn77.com/terms-and-conditions)
+* [CDN77 Privacy Policy](https://www.cdn77.com/privacy-policy)
+
 Varnish purge requests and cache warming only go to your own site and server.
 
 == Changelog ==
+
+= 0.5.0 =
+* Changed (breaking for deploy scripts): the deploy webhook must say what to purge. Send `urls` (a list) or `"all": true`; a request with neither is refused with 400 instead of purging everything. To keep the old behaviour, use `add_filter( 'purgekit_webhook_allow_empty', '__return_true' );`.
+* New: the webhook locks a caller out for 15 minutes after 10 wrong keys (HTTP 429), and accepts signed requests (HMAC-SHA256 of timestamp and body, valid for 5 minutes and only once) as an alternative to sending the key.
+* New: Health and the admin notice say when saved API keys can no longer be decrypted (the site's security keys changed) and which ones need to be entered again.
+* New: layers for Amazon CloudFront (signed invalidations), CDN77, Hummingbird and NitroPack.
+* New: the Dashboard warns in plain words when a cache still serves an old copy after a purge, shows cache warming as a progress bar, and shows how many saves were grouped into the pending changes.
+* Improved: a bulk import no longer builds a queue of thousands of changes; past 300 different changes the queue becomes one site-wide purge.
+* Improved: cache warming checks the TLS certificate of every host except the site's own address.
+* Fix: the admin screen no longer shows the tabs for a moment before the first-run setup, and choosing a tab with the keyboard keeps the focus on the tab list.
+* Improved: automated accessibility checks (axe) for the Dashboard and Health, and browser tests.
 
 = 0.4.0 =
 * Changed: the Compare tab is a dashboard: totals at the top, and only layers that are running and have purges or figures to show are listed.

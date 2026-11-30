@@ -52,10 +52,14 @@ final class OpcacheLayerTest extends TestCase {
 		return new OpcacheLayer( $store, $o, false );
 	}
 
-	public function test_is_off_until_switched_on_and_sits_below_the_object_cache(): void {
-		$this->assertFalse( $this->layer( $this->opcache( $this->status() ), false )->detect() );
+	public function test_is_shown_when_active_joins_a_full_purge_only_when_switched_on_and_sits_below_the_object_cache(): void {
+		$off = $this->layer( $this->opcache( $this->status() ), false );
+		$this->assertTrue( $off->detect(), 'Shown and purgeable on its own whenever OPcache is active.' );
+		$this->assertFalse( $off->inFullPurge() );
+		$this->assertFalse( $this->layer( $this->opcache( null ), true )->detect(), 'Not shown when OPcache is not active.' );
 		$on = $this->layer( $this->opcache( $this->status() ) );
 		$this->assertTrue( $on->detect() );
+		$this->assertTrue( $on->inFullPurge() );
 		$this->assertLessThan( Tier::OBJECT, $on->tier() );
 		$this->assertSame( 'PHP code cache', Tier::label( $on->tier() ) );
 	}

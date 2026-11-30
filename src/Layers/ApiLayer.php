@@ -118,7 +118,10 @@ final class ApiLayer extends AbstractLayer implements ServesFromCache, TagPurger
 				$headers = array_merge( $headers, (array) $req['soft_headers'] );
 			}
 			$args = array( 'headers' => $this->fill( $headers, $context, $urls ) );
-			if ( isset( $req['body'] ) ) {
+			if ( 'cloudfront' === ( $req['body_type'] ?? '' ) ) {
+				$args['body']                    = $this->invalidation_xml( $urls );
+				$args['headers']['Content-Type'] = 'application/xml';
+			} elseif ( isset( $req['body'] ) ) {
 				$body = $this->fill( (array) $req['body'], $context, $urls );
 				if ( 'form' === ( $req['body_type'] ?? 'json' ) ) {
 					$args['body']                    = http_build_query( $body );
@@ -132,6 +135,9 @@ final class ApiLayer extends AbstractLayer implements ServesFromCache, TagPurger
 			if ( 1 !== preg_match( '#^https?://[^\s/]+#i', $target ) ) {
 				return $this->fail( 'The address is not a valid http(s) URL.' );
 			}
+			if ( ! empty( $req['sign'] ) ) {
+				$args['headers'] = $this->signed( (array) $req['sign'], (string) $req['method'], $target, $args );
+			}
 			$response = $this->http->request( (string) $req['method'], $target, $args );
 		} catch ( HttpException $e ) {
 			return $this->fail( $this->redact( $e->getMessage() ) );
@@ -139,9 +145,38 @@ final class ApiLayer extends AbstractLayer implements ServesFromCache, TagPurger
 		return $this->judge( $response );
 	}
 
+	/**
+	 * Adds an AWS Signature Version 4 to the request headers.
+	 *
+	 * @param array<string,string> $sign Service, region and the names of the two secrets.
+	 * @param array<string,mixed>  $args
+	 * @return array<string,string>
+	 */
+	private function signed( array $sign, string $method, string $target, array $args ): array {
+		$parts   = parse_url( $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- runs without WordPress in unit tests.
+		$parts   = array(
+			'host'  => (string) ( $parts['host'] ?? '' ),
+			'path'  => (string) ( $parts['path'] ?? '/' ),
+			'query' => (string) ( $parts['query'] ?? '' ),
+		);
+		$headers = (array) $args['headers'];
+		$toSign  = array( 'host' => $parts['host'] );
+		foreach ( $headers as $name => $value ) {
+			if ( 'content-type' === strtolower( (string) $name ) ) {
+				$toSign['content-type'] = (string) $value;
+			}
+		}
+		$signed = AwsSigV4::sign( $method, $parts['path'], $parts['query'], $toSign, (string) ( $args['body'] ?? '' ), (string) $this->secrets->get( (string) $sign['key'] ), (string) $this->secrets->get( (string) $sign['secret'] ), (string) $sign['region'], (string) $sign['service'], time() );
+		unset( $signed['host'] ); // The HTTP client sends Host itself.
+		return array_merge( $headers, $signed );
+	}
+
 	private function judge( HttpResponse $r ): LayerResult {
 		if ( $r->status < 200 || $r->status >= 300 ) {
-			$data    = json_decode( $r->body, true );
+			$data = json_decode( $r->body, true );
+			if ( ! is_array( $data ) && 1 === preg_match( '#<Message>([^<]{1,300})</Message>#', $r->body, $m ) ) {
+				return $this->fail( $this->redact( html_entity_decode( $m[1], ENT_XML1 ) ) ); // AWS error documents are XML.
+			}
 			$message = is_array( $data ) ? (string) ( $data['Message'] ?? $data['msg'] ?? $data['detail'] ?? $data['errors'][0]['message'] ?? '' ) : '';
 			return $this->fail( $this->redact( '' !== $message ? $message : 'HTTP ' . $r->status ) );
 		}
@@ -187,6 +222,10 @@ final class ApiLayer extends AbstractLayer implements ServesFromCache, TagPurger
 				$out[ $k ] = array_map( static fn( $u ) => (string) preg_replace( '#^https?://#i', '', $u ), $urls );
 				continue;
 			}
+			if ( '{urls_paths}' === $v ) {
+				$out[ $k ] = array_map( static fn( $u ) => self::path_of( $u ), $urls );
+				continue;
+			}
 			if ( '{urls}' === $v ) {
 				$out[ $k ] = array_values( $urls );
 				continue;
@@ -194,6 +233,22 @@ final class ApiLayer extends AbstractLayer implements ServesFromCache, TagPurger
 			$out[ $k ] = is_string( $v ) || is_array( $v ) ? $this->fill( $v, $ctx, $urls ) : $v; // true, false and numbers stay as they are.
 		}
 		return $out;
+	}
+
+	/** The path and query of an address ("/blog/?a=1"), for providers that purge by path. */
+	private static function path_of( string $url ): string {
+		$path = (string) preg_replace( '#^https?://[^/]+#i', '', $url );
+		return '' === $path ? '/' : $path;
+	}
+
+	/** The CreateInvalidation request body: every path, or everything ("/*") when no URL was given. */
+	private function invalidation_xml( array $urls ): string {
+		$paths = array() === $urls ? array( '/*' ) : array_values( array_unique( array_map( static fn( $u ) => self::path_of( $u ), $urls ) ) );
+		$items = '';
+		foreach ( $paths as $path ) {
+			$items .= '<Path>' . htmlspecialchars( $path, ENT_XML1 | ENT_QUOTES, 'UTF-8' ) . '</Path>';
+		}
+		return '<?xml version="1.0" encoding="UTF-8"?><InvalidationBatch xmlns="http://cloudfront.amazonaws.com/doc/2020-05-31/"><Paths><Quantity>' . count( $paths ) . '</Quantity><Items>' . $items . '</Items></Paths><CallerReference>purgekit-' . bin2hex( random_bytes( 8 ) ) . '</CallerReference></InvalidationBatch>';
 	}
 
 	private function redact( string $text ): string {

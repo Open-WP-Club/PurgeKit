@@ -51,6 +51,23 @@ final class Audit {
 	}
 
 	/**
+	 * @param string[] $names Saved secrets that cannot be decrypted any more.
+	 * @return array<string,mixed>|null
+	 */
+	public static function unreadableSecrets( array $names ): ?array {
+		if ( array() === $names ) {
+			return null;
+		}
+		return self::check(
+			'secrets_unreadable',
+			Health::CRITICAL,
+			'Saved API keys cannot be read',
+			'These keys were saved before the site\'s security keys (salts in wp-config.php) changed, so they cannot be decrypted: ' . implode( ', ', $names ) . '. Enter them again in Settings, or set them as constants in wp-config.php, which survive a change of salts.',
+			'settings'
+		);
+	}
+
+	/**
 	 * @param array{status:string,expires_on:?string}|null $token Cloudflare's view of the token, if it could be read.
 	 * @param array{status:string,message:string}|null     $zone  The result of the zone read test.
 	 * @return array<string,mixed>|null

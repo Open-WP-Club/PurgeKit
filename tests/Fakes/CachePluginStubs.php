@@ -65,3 +65,15 @@ namespace FlyingPress {
 		}
 	}
 }
+
+namespace {
+	if ( ! defined( 'WPHB_VERSION' ) ) {
+		define( 'WPHB_VERSION', '3.0.0' );
+	}
+	if ( ! function_exists( 'nitropack_sdk_purge' ) ) {
+		function nitropack_sdk_purge( $url = null, $tag = null, $reason = null ) {
+			$GLOBALS['purgekit_nitropack_calls'][] = array( $url, $reason );
+			return true;
+		}
+	}
+}

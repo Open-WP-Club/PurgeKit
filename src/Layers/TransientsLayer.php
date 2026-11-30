@@ -6,11 +6,12 @@ use PurgeKit\Core\Store;
 
 /**
  * Deletes database transients: temporary cached values (remote API answers, query results) that outlive
- * a code change. Off until switched on, and only when everything is purged: plugins rebuild them on
- * demand, but a full rebuild at once can be slow on a busy site. With a persistent object cache the
+ * a code change. Shown whenever they are in the database and can be deleted on its own. A purge of everything
+ * only includes them when switched on in Settings: plugins rebuild them on demand, but a full rebuild at
+ * once can be slow on a busy site. With a persistent object cache the
  * transients live there and the object cache layer already empties them.
  */
-final class TransientsLayer extends AbstractLayer implements Metrics {
+final class TransientsLayer extends AbstractLayer implements Metrics, OptInPurge {
 	public function __construct( private Store $settings, private Transients $transients ) {}
 
 	public function id(): string {
@@ -26,6 +27,10 @@ final class TransientsLayer extends AbstractLayer implements Metrics {
 	}
 
 	public function detect(): bool {
+		return ! $this->transients->usesExternalCache();
+	}
+
+	public function inFullPurge(): bool {
 		return (bool) $this->settings->get( 'transients_enabled', false );
 	}
 

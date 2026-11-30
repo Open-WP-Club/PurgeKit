@@ -8,10 +8,11 @@ use PurgeKit\Core\Store;
 /**
  * Resets PHP's compiled-code cache. It only runs when everything is purged (a theme or plugin
  * changed), never for a single page, because every reset makes the next requests recompile the code.
- * Off until it is switched on in Settings. A reset only reaches the PHP process pool that runs it, so
+ * It is shown whenever OPcache is active and can be reset on its own; Settings decides whether a purge of
+ * everything includes it. A reset only reaches the PHP process pool that runs it, so
  * it does nothing useful from WP-CLI, which has its own OPcache.
  */
-final class OpcacheLayer extends AbstractLayer implements Metrics {
+final class OpcacheLayer extends AbstractLayer implements Metrics, OptInPurge {
 	/** @param bool|null $cli Whether this is the command line; null looks at PHP itself. */
 	public function __construct( private Store $settings, private Opcache $opcache, private ?bool $cli = null ) {}
 
@@ -32,6 +33,10 @@ final class OpcacheLayer extends AbstractLayer implements Metrics {
 	}
 
 	public function detect(): bool {
+		return null !== $this->opcache->status();
+	}
+
+	public function inFullPurge(): bool {
 		return (bool) $this->settings->get( 'opcache_enabled', false );
 	}
 

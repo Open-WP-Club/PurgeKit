@@ -15,8 +15,14 @@ final class HealthNotice {
 
 	/** @return array<int,array{id:string,status:string,label:string,description:string}> */
 	public function checks(): array {
-		$last = $this->services->store->get( 'last_run' );
-		return Health::checks( is_array( $last ) ? $last : null, $this->services->guard->reason(), count( $this->services->registry->active() ) );
+		$last   = $this->services->store->get( 'last_run' );
+		$checks = Health::checks( is_array( $last ) ? $last : null, $this->services->guard->reason(), count( $this->services->registry->cacheLayers() ) );
+		$locked = \PurgeKit\Health\Audit::unreadableSecrets( $this->services->secrets->unreadable( $this->services->secretNames() ) );
+		if ( null !== $locked ) {
+			$checks = array_values( array_filter( $checks, static fn( $c ) => 'ok' !== $c['id'] ) );
+			array_unshift( $checks, $locked );
+		}
+		return $checks;
 	}
 
 	public function tests( array $tests ): array {

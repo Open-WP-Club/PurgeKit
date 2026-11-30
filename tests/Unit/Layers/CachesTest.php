@@ -46,9 +46,12 @@ final class CachesTest extends TestCase {
 			)
 		);
 		$layer = new ApcuLayer( $this->store( 'apcu_enabled', false ), $a );
-		$this->assertFalse( $layer->detect() );
+		$this->assertTrue( $layer->detect(), 'Shown whenever APCu is active.' );
+		$this->assertFalse( $layer->inFullPurge() );
+		$this->assertFalse( ( new ApcuLayer( $this->store( 'apcu_enabled', true ), $this->apcu( null ) ) )->detect() );
 		$layer = new ApcuLayer( $this->store( 'apcu_enabled', true ), $a );
 		$this->assertTrue( $layer->detect() );
+		$this->assertTrue( $layer->inFullPurge() );
 		$this->assertLessThan( Tier::OBJECT, $layer->tier() );
 
 		$this->assertSame( LayerResult::SKIPPED, $layer->purgeUrls( array( 'https://a.test/' ) )->status );
@@ -119,7 +122,11 @@ final class CachesTest extends TestCase {
 		$t     = $this->transients( false );
 		$layer = new TransientsLayer( $this->store( 'transients_enabled', true ), $t );
 		$this->assertTrue( $layer->detect() );
-		$this->assertFalse( ( new TransientsLayer( $this->store( 'transients_enabled', false ), $t ) )->detect() );
+		$this->assertTrue( $layer->inFullPurge() );
+		$off = new TransientsLayer( $this->store( 'transients_enabled', false ), $t );
+		$this->assertTrue( $off->detect(), 'Shown and deletable on their own.' );
+		$this->assertFalse( $off->inFullPurge() );
+		$this->assertFalse( ( new TransientsLayer( $this->store( 'transients_enabled', true ), $this->transients( true ) ) )->detect(), 'Not in the database, so nothing to show.' );
 
 		$this->assertSame( LayerResult::SKIPPED, $layer->purgeUrls( array( 'https://a.test/' ) )->status );
 		$this->assertSame( 0, $t->deletes );
@@ -151,7 +158,9 @@ final class CachesTest extends TestCase {
 		$this->assertSame( array( 'elementor-files', 'divi-static', 'beaver-builder-assets', 'autoptimize', 'perfmatters', 'oxygen-universal-css' ), array_keys( $on ) );
 		$this->assertTrue( $on['autoptimize']->detect(), 'The stand-in class is loaded.' );
 		$this->assertFalse( $on['elementor-files']->detect(), 'Elementor is not installed here.' );
-		$this->assertFalse( $off['autoptimize']->detect(), 'Switched off.' );
+		$this->assertTrue( $off['autoptimize']->detect(), 'Shown whenever installed, switch or not.' );
+		$this->assertTrue( $on['autoptimize']->inFullPurge() );
+		$this->assertFalse( $off['autoptimize']->inFullPurge(), 'Left out of a full purge until switched on.' );
 	}
 
 	public function test_asset_layers_are_cleared_for_a_full_purge_never_for_a_single_page(): void {
@@ -169,7 +178,7 @@ final class CachesTest extends TestCase {
 		\Perfmatters\CSS::$cleared    = 0;
 		\Perfmatters\Minify::$cleared = array();
 		$this->assertTrue( $layer->detect() );
-		$this->assertFalse( $this->assets( false )['perfmatters']->detect(), 'Switched off.' );
+		$this->assertTrue( $this->assets( false )['perfmatters']->detect(), 'Shown whenever installed.' );
 		$this->assertSame( LayerResult::SKIPPED, $layer->purgeUrls( array( 'https://a.test/' ) )->status );
 		$this->assertSame( 0, \Perfmatters\CSS::$cleared );
 		$this->assertSame( LayerResult::OK, $layer->purgeAll()->status );

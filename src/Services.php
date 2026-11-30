@@ -93,6 +93,18 @@ final class Services {
 	public DeferredRunner $deferrer;
 	public PostUrlExpander $expander;
 
+	/** @return string[] Every secret the plugin can store. */
+	public function secretNames(): array {
+		$names = array( 'CLOUDFLARE_TOKEN', 'WEBHOOK_KEY' );
+		foreach ( Notifier::CHANNELS as $channel ) {
+			$names[] = $channel['secret'];
+		}
+		foreach ( ProviderSpecs::all() as $spec ) {
+			array_push( $names, ...array_map( 'strval', (array) ( $spec['secrets'] ?? array() ) ) );
+		}
+		return array_values( array_unique( array_filter( $names ) ) );
+	}
+
 	public static function build(): self {
 		$s = new self();
 		// Settings fixed in wp-config.php (PURGEKIT_CONFIG) win over what is stored.

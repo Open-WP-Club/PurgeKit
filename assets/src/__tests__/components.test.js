@@ -537,7 +537,7 @@ test( 'Settings: the OPcache switch is sent only when changed', async () => {
 	api.saveSettings.mockResolvedValue( {} );
 	render( <Settings /> );
 	await section( 'caches' );
-	await userEvent.click( await screen.findByLabelText( /reset php opcache/i ) );
+	await userEvent.click( await screen.findByLabelText( /include php opcache/i ) );
 	await userEvent.click( screen.getByRole( 'button', { name: /^save/i } ) );
 	expect( api.saveSettings.mock.calls.at( -1 )[ 0 ] ).toEqual( { opcache_enabled: true } );
 } );
@@ -551,9 +551,9 @@ test( 'Settings: the APCu, transients and builder-file switches are sent only wh
 	api.saveSettings.mockResolvedValue( {} );
 	render( <Settings /> );
 	await section( 'caches' );
-	await userEvent.click( await screen.findByLabelText( /empty apcu/i ) );
-	await userEvent.click( screen.getByLabelText( /delete database transients/i ) );
-	await userEvent.click( screen.getByLabelText( /clear page-builder and minifier files/i ) );
+	await userEvent.click( await screen.findByLabelText( /include apcu/i ) );
+	await userEvent.click( screen.getByLabelText( /include database transients/i ) );
+	await userEvent.click( screen.getByLabelText( /include page-builder and minifier files/i ) );
 	await userEvent.click( screen.getByRole( 'button', { name: /^save/i } ) );
 	expect( api.saveSettings.mock.calls.at( -1 )[ 0 ] ).toEqual( { apcu_enabled: true, transients_enabled: true, builder_assets_enabled: true } );
 } );
