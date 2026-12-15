@@ -4,7 +4,7 @@ Tags: cache, purge cache, clear cache, cloudflare, varnish
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.7.1
+Stable tag: 0.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,6 +99,9 @@ When you configure CDN77, PurgeKit sends your API token and either a "purge ever
 Varnish purge requests and cache warming only go to your own site and server.
 
 == Changelog ==
+
+= 0.7.2 =
+* Fix: code style in the Optimisation files list (no change in behaviour); the 0.7.1 release build stopped on it.
 
 = 0.7.1 =
 * Improved: Optimisation files lists only the plugins that are installed on the site.

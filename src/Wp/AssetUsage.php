@@ -24,10 +24,10 @@ final class AssetUsage {
 				continue; // Only what is on this site.
 			}
 			$rows[] = array(
-				'id'        => $id,
-				'label'     => $layer->label(),
-				'seen'      => array() === $pages ? null : count( array_filter( $pages, static fn( $p ) => in_array( $id, (array) $p['assets'], true ) ) ),
-				'total'     => count( $pages ),
+				'id'    => $id,
+				'label' => $layer->label(),
+				'seen'  => array() === $pages ? null : count( array_filter( $pages, static fn( $p ) => in_array( $id, (array) $p['assets'], true ) ) ),
+				'total' => count( $pages ),
 			);
 		}
 		return $rows;
