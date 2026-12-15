@@ -1111,3 +1111,21 @@ test( 'Compare shows the tiles at the top and a message when there is nothing to
 	expect( screen.getByText( 'Layers in use' ) ).toBeInTheDocument();
 	expect( screen.getByText( /3 of 4 pages checked/ ) ).toBeInTheDocument();
 } );
+
+test( 'Compare explains a blocked server check and can check with the visitor’s browser instead', async () => {
+	const blocked = { total: 0, cached: 0, percent: 0, blocked: 1, source: 'server', at: 1000, pages: [ { url: 'https://a.test/', verdict: 'unreachable', evidence: [], reasons: [], message: 'The page answered HTTP 403' } ] };
+	api.getCompare.mockResolvedValue( { ...COMPARE, probe: blocked, probe_urls: [ 'https://a.test/' ] } );
+	api.sendBrowserProbe.mockResolvedValue( { probe: { total: 1, cached: 1, percent: 100, blocked: 0, source: 'browser', at: 2000, pages: [ { url: 'https://a.test/', verdict: 'cached', evidence: [ 'Age: 9' ], reasons: [], message: '' } ] }, probe_series: [] } );
+	global.fetch = jest.fn().mockResolvedValue( { status: 200, headers: new Headers( { age: '9' } ), text: () => Promise.resolve( '<html></html>' ) } );
+	render( <Compare /> );
+	expect( await screen.findByText( /firewall or bot protection/ ) ).toBeInTheDocument();
+	expect( screen.getByText( 'Blocked, could not check' ) ).toBeInTheDocument();
+	await userEvent.click( screen.getByRole( 'button', { name: 'Check with this browser' } ) );
+	await waitFor( () => expect( api.sendBrowserProbe ).toHaveBeenCalled() );
+	const sent = api.sendBrowserProbe.mock.calls[ 0 ][ 0 ];
+	expect( sent ).toHaveLength( 1 );
+	expect( sent[ 0 ].url ).toBe( 'https://a.test/' );
+	expect( sent[ 0 ].second.headers.age ).toBe( '9' );
+	expect( global.fetch ).toHaveBeenCalledWith( 'https://a.test/', expect.objectContaining( { credentials: 'omit', cache: 'no-store' } ) );
+	expect( await screen.findByText( /by your browser/ ) ).toBeInTheDocument();
+} );

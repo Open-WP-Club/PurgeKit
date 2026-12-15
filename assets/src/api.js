@@ -53,6 +53,7 @@ export const getHealth = () => apiFetch( { path: `${ NS }/health` } );
 export const runHealth = () => apiFetch( { path: `${ NS }/health`, method: 'POST' } );
 export const getCompare = ( days = 30 ) => apiFetch( { path: `${ NS }/compare?days=${ days }` } );
 export const runProbe = () => apiFetch( { path: `${ NS }/compare/probe`, method: 'POST' } );
+export const sendBrowserProbe = ( reports ) => apiFetch( { path: `${ NS }/compare/probe/browser`, method: 'POST', data: { reports } } );
 export const getLayerStats = ( days = 30 ) => apiFetch( { path: `${ NS }/layers/stats?days=${ days }` } );
 export const getImpact = ( days = 30 ) => apiFetch( { path: `${ NS }/impact?days=${ days }` } );
 export const replayFlush = ( id ) => apiFetch( { path: `${ NS }/history/${ id }/replay`, method: 'POST' } );

@@ -1,7 +1,8 @@
 import { useEffect, useState } from '@wordpress/element';
 import { Button, SelectControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import { getCompare, runProbe } from '../api';
+import { getCompare, runProbe, sendBrowserProbe } from '../api';
+import { checkInBrowser } from '../browserProbe';
 import { ago, Badge, Group } from '../ui';
 import { Meter, Spark } from './Layers';
 
@@ -20,6 +21,7 @@ const STATE = {
 const VERDICT = {
 	cached: { label: __( 'Cached', 'purgekit' ), tone: 'ok' },
 	blocked: { label: __( 'Not cached', 'purgekit' ), tone: 'bad' },
+	unreachable: { label: __( 'Blocked, could not check', 'purgekit' ), tone: 'warn' },
 	uncertain: { label: __( 'Not answered by a cache', 'purgekit' ), tone: 'warn' },
 	error: { label: __( 'Could not be fetched', 'purgekit' ), tone: 'muted' },
 };
@@ -138,7 +140,7 @@ function Bars( { rows, field, kind, title } ) {
 	);
 }
 
-function Pages( { data, onRun, running, goTo } ) {
+function Pages( { data, onRun, running, onBrowser, browserRunning, browserNote, goTo } ) {
 	const probe = data.probe;
 	return (
 		<Group title={ __( 'Pages of this site', 'purgekit' ) }>
@@ -149,7 +151,10 @@ function Pages( { data, onRun, running, goTo } ) {
 				<Button variant="secondary" isBusy={ running } disabled={ running } onClick={ onRun }>
 					{ running ? __( 'Checking… this can take a minute', 'purgekit' ) : __( 'Check now', 'purgekit' ) }
 				</Button>
-				{ probe && <span className="purgekit-layer__when">{ sprintf( /* translators: %s: how long ago */ __( 'Last checked %s', 'purgekit' ), ago( probe.at ) ) }</span> }
+				<Button variant="secondary" isBusy={ browserRunning } disabled={ running || browserRunning } onClick={ onBrowser }>
+					{ browserRunning ? __( 'Checking in your browser…', 'purgekit' ) : __( 'Check with this browser', 'purgekit' ) }
+				</Button>
+				{ probe && <span className="purgekit-layer__when">{ sprintf( /* translators: 1: how long ago, 2: who checked */ __( 'Last checked %1$s, %2$s', 'purgekit' ), ago( probe.at ), probe.source === 'browser' ? __( 'by your browser', 'purgekit' ) : __( 'by the server', 'purgekit' ) ) }</span> }
 				{ ! data.probe_enabled && (
 					<span className="purgekit-layer__when">
 						{ __( 'The hourly check is switched off.', 'purgekit' ) }{ ' ' }
@@ -157,6 +162,14 @@ function Pages( { data, onRun, running, goTo } ) {
 					</span>
 				) }
 			</div>
+			{ browserNote && <p className="purgekit-note is-bad" role="alert">{ browserNote }</p> }
+			{ probe && probe.blocked > 0 && (
+				<p className="purgekit-note" role="status">
+					{ probe.blocked === probe.pages.length
+						? __( 'A firewall or bot protection answered the server’s own check instead of your pages, so nothing could be learned from it. Visitors are not affected. Press Check with this browser to see what a visitor gets.', 'purgekit' )
+						: sprintf( /* translators: %d: number of pages */ __( '%d pages were blocked for the server’s own check by a firewall or bot protection. They are left out of the percentage. Press Check with this browser to see them as a visitor does.', 'purgekit' ), probe.blocked ) }
+				</p>
+			) }
 			{ ! probe && <p>{ __( 'Nothing was checked yet. Press Check now.', 'purgekit' ) }</p> }
 			{ probe && (
 				<>
@@ -191,6 +204,8 @@ export default function Compare( { goTo = () => {} } ) {
 	const [ data, setData ] = useState( null );
 	const [ error, setError ] = useState( '' );
 	const [ running, setRunning ] = useState( false );
+	const [ browserRunning, setBrowserRunning ] = useState( false );
+	const [ browserNote, setBrowserNote ] = useState( '' );
 
 	useEffect( () => {
 		setError( '' );
@@ -206,6 +221,26 @@ export default function Compare( { goTo = () => {} } ) {
 			setError( e.message );
 		}
 		setRunning( false );
+	};
+
+	const runInBrowser = async () => {
+		setBrowserRunning( true );
+		setBrowserNote( '' );
+		try {
+			const { reports, failed } = await checkInBrowser( data.probe_urls || [] );
+			if ( reports.length === 0 ) {
+				setBrowserNote( __( 'This browser could not read the pages. That happens when wp-admin and the site are on different addresses, or the connection dropped.', 'purgekit' ) );
+			} else {
+				const r = await sendBrowserProbe( reports );
+				setData( ( d ) => ( { ...d, probe: r.probe, probe_series: r.probe_series } ) );
+				if ( failed > 0 ) {
+					setBrowserNote( sprintf( /* translators: %d: number of pages */ __( '%d pages could not be read by this browser and were left out.', 'purgekit' ), failed ) );
+				}
+			}
+		} catch ( e ) {
+			setBrowserNote( e.message );
+		}
+		setBrowserRunning( false );
 	};
 
 	if ( error && ! data ) {
@@ -261,7 +296,7 @@ export default function Compare( { goTo = () => {} } ) {
 				<p>{ __( 'No layer has any purges or figures to show in this period yet. Edit a post, or press Flush now on the Dashboard, and they show up here.', 'purgekit' ) }</p>
 			) }
 
-			<Pages data={ data } onRun={ run } running={ running } goTo={ goTo } />
+			<Pages data={ data } onRun={ run } running={ running } onBrowser={ runInBrowser } browserRunning={ browserRunning } browserNote={ browserNote } goTo={ goTo } />
 		</div>
 	);
 }

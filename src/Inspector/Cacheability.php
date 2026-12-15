@@ -15,15 +15,20 @@ use PurgeKit\Layers\ServesFromCache;
  * known cache layers answered the second time. It reads headers only and never reports cookie values.
  */
 final class Cacheability {
-	public const CACHED    = 'cached';
-	public const BLOCKED   = 'blocked';
-	public const UNCERTAIN = 'uncertain';
-	public const ERROR     = 'error';
+	public const CACHED  = 'cached';
+	public const BLOCKED = 'blocked';
+	/** The page could not be read: a firewall or bot protection answered the check instead of the page. Says nothing about the cache. */
+	public const UNREACHABLE = 'unreachable';
+	public const UNCERTAIN   = 'uncertain';
+	public const ERROR       = 'error';
 
 	public const BLOCKER = 'blocker';
 	public const WARNING = 'warning';
 	public const INFO    = 'info';
 	public const OK      = 'ok';
+
+	/** Answers that mean "not allowed to look", not "the page is not cached". */
+	private const DENIED = array( 401, 403, 429 );
 
 	private const HEADER_PATTERN = '/^(age|cache-control|expires|pragma|vary|etag|last-modified|via|cf-cache-status|x-.*cache.*|x-varnish|x-proxy-cache|x-litespeed.*)$/';
 
@@ -52,8 +57,29 @@ final class Cacheability {
 			);
 		}
 
+		return $this->analyse( $url, $first, $second );
+	}
+
+	/**
+	 * Explains two responses for the same URL. Used for the server's own requests and for what a visitor's browser saw.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function analyse( string $url, HttpResponse $first, HttpResponse $second ): array {
 		$findings = $this->findings( $url, $first );
 		$evidence = $this->evidence( $second );
+		if ( in_array( $first->status, self::DENIED, true ) ) {
+			return array(
+				'verdict'  => self::UNREACHABLE,
+				'url'      => $url,
+				'message'  => "The page answered HTTP {$first->status} to this check, so nothing could be learned about the cache. A firewall or bot protection (Cloudflare, a hosting firewall) usually blocks requests a server sends to itself. Visitors are not affected. Use Check with this browser to see what a visitor gets.",
+				'findings' => array(),
+				'evidence' => array(),
+				'cookies'  => array(),
+				'first'    => $this->summary( $first ),
+				'second'   => $this->summary( $second ),
+			);
+		}
 		$blockers = array_filter( $findings, static fn( $f ) => self::BLOCKER === $f['severity'] );
 
 		if ( $evidence ) {
