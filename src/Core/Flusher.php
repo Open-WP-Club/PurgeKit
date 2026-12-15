@@ -39,11 +39,11 @@ final class Flusher {
 	public function flush( string $source, bool $force = false ): Run {
 		return $this->guarded(
 			$source,
-			function () use ( $force ): array {
+			function () use ( $force, $source ): array {
 				$set     = $this->rules ? $this->rules->load() : null;
 				$routed  = $set && ! $set->isEmpty();
 				$changes = $this->queue->drain( false );
-				$built   = $this->resolve( $changes, $routed ? $set : null, $force );
+				$built   = $this->resolve( $changes, $routed ? $set : null, $force, 'schedule' !== $source );
 				return array( $built['plan'], $changes ) + ( null !== $built['jobs'] ? array( 2 => $built['jobs'] ) : array() );
 			}
 		);
@@ -108,10 +108,10 @@ final class Flusher {
 	 * @param Change[] $changes
 	 * @return array{plan:PurgePlan,jobs:?array,skipped:array}
 	 */
-	private function resolve( array $changes, ?RuleSet $set, bool $force ): array {
+	private function resolve( array $changes, ?RuleSet $set, bool $force, bool $deep = true ): array {
 		if ( array() === $changes && $force ) {
 			return array(
-				'plan'    => PurgePlan::everything(),
+				'plan'    => PurgePlan::everything( $deep ),
 				'jobs'    => null,
 				'skipped' => array(),
 			);

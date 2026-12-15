@@ -264,7 +264,7 @@ export default function Dashboard( { goTo = () => {} } ) {
 
 			<section className="purgekit-card">
 				<h2>{ __( 'Cache layers', 'purgekit' ) }</h2>
-				<Layers key={ layersEpoch } />
+				<Layers key={ layersEpoch } goTo={ goTo } />
 			</section>
 		</>
 	);

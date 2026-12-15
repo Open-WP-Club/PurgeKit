@@ -23,7 +23,7 @@ final class FileScanner {
 			if ( ! is_dir( $dir ) ) {
 				continue;
 			}
-			$iterator = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) );
+			$iterator = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD ); // An unreadable subfolder is skipped, not fatal.
 			foreach ( $iterator as $file ) {
 				if ( $file->isFile() && in_array( strtolower( $file->getExtension() ), $this->extensions, true ) ) {
 					$parts[] = $file->getPathname() . '|' . $file->getSize() . '|' . $file->getMTime();

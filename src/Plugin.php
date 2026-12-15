@@ -36,6 +36,7 @@ final class Plugin {
 		add_action(
 			'purgekit_warm',
 			static function () use ( $s ) {
+				$s->store->delete( 'warm_first_at' );
 				$s->warmer->processBatch();
 				if ( $s->warmer->pending() > 0 && ! wp_next_scheduled( 'purgekit_warm' ) ) {
 					wp_schedule_single_event( $s->warmer->nextAt(), 'purgekit_warm' );

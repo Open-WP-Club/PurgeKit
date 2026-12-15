@@ -10,6 +10,8 @@ use PurgeKit\Core\WebhookSignature;
  * A request must say what to purge: a list of URLs, or "all": true.
  */
 final class WebhookController extends AbstractController {
+	private const MAX_URLS = 500;
+
 	public function register(): void {
 		register_rest_route(
 			self::NS,
@@ -28,7 +30,28 @@ final class WebhookController extends AbstractController {
 		if ( array() === $urls && true !== $req->get_param( 'all' ) && ! apply_filters( 'purgekit_webhook_allow_empty', false ) ) {
 			return new \WP_Error( 'purgekit_scope_required', 'Send "urls" (a list of addresses) or "all": true.', array( 'status' => 400 ) );
 		}
+		if ( count( $urls ) > self::MAX_URLS ) {
+			return new \WP_Error( 'purgekit_too_many_urls', sprintf( 'Send at most %d URLs, or "all": true.', self::MAX_URLS ), array( 'status' => 413 ) );
+		}
+		// URLs that are all on other sites would purge nothing and still report success.
+		if ( array() !== $urls && true !== $req->get_param( 'all' ) && array() === $this->own_urls( $urls ) ) {
+			return new \WP_Error( 'purgekit_foreign_urls', 'None of the URLs belong to this site.', array( 'status' => 400 ) );
+		}
 		return $this->flush_for( $req, 'webhook' );
+	}
+
+	/** @return string[] The http(s) URLs that are on this site's host. */
+	private function own_urls( array $urls ): array {
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		return array_values(
+			array_filter(
+				$urls,
+				static function ( string $url ) use ( $host ): bool {
+					$p = wp_parse_url( $url );
+					return is_array( $p ) && in_array( strtolower( $p['scheme'] ?? '' ), array( 'http', 'https' ), true ) && strtolower( $p['host'] ?? '' ) === $host;
+				}
+			)
+		);
 	}
 
 	public function authorised( \WP_REST_Request $req ): bool|\WP_Error {

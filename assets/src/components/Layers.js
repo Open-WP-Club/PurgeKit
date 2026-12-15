@@ -69,47 +69,34 @@ export function Spark( { points, label, fixed } ) {
 	);
 }
 
-/** The numbers of one layer: live figures from the cache, and what its purges did in the period. */
-export function Numbers( { stats, metrics, days, series } ) {
-	const hasStats = stats && stats.purges + stats.failed > 0;
-	if ( ! hasStats && ! ( metrics && metrics.length ) ) {
+/** What the purges of one layer did in the period. The live figures and their charts are on the Charts page. */
+export function Numbers( { stats, days } ) {
+	if ( ! stats || stats.purges + stats.failed === 0 ) {
 		return null;
 	}
 	return (
 		<div className="purgekit-layer__numbers">
-			{ ( metrics || [] ).map( ( m ) => (
-				<span key={ m.label } className="purgekit-stat">
-					<small>{ m.label }</small>
-					<strong>{ m.value }</strong>
-					{ typeof m.percent === 'number' && <Meter percent={ m.percent } kind={ m.meter } label={ m.label } /> }
-					<Spark points={ series?.[ m.label ] } label={ m.label } fixed={ typeof m.percent === 'number' } />
+			<span className="purgekit-stat">
+				<small>{ sprintf( /* translators: %d: days */ __( 'Purges, %d days', 'purgekit' ), days ) }</small>
+				<strong>{ stats.purges }</strong>
+			</span>
+			{ stats.failed > 0 && (
+				<span className="purgekit-stat is-bad">
+					<small>{ __( 'Failed', 'purgekit' ) }</small>
+					<strong>{ stats.failed }</strong>
 				</span>
-			) ) }
-			{ hasStats && (
-				<>
-					<span className="purgekit-stat">
-						<small>{ sprintf( /* translators: %d: days */ __( 'Purges, %d days', 'purgekit' ), days ) }</small>
-						<strong>{ stats.purges }</strong>
-					</span>
-					{ stats.failed > 0 && (
-						<span className="purgekit-stat is-bad">
-							<small>{ __( 'Failed', 'purgekit' ) }</small>
-							<strong>{ stats.failed }</strong>
-						</span>
-					) }
-					{ stats.avg_ms > 0 && (
-						<span className="purgekit-stat">
-							<small>{ __( 'Average time', 'purgekit' ) }</small>
-							<strong>{ `${ stats.avg_ms } ms` }</strong>
-						</span>
-					) }
-				</>
+			) }
+			{ stats.avg_ms > 0 && (
+				<span className="purgekit-stat">
+					<small>{ __( 'Average time', 'purgekit' ) }</small>
+					<strong>{ `${ stats.avg_ms } ms` }</strong>
+				</span>
 			) }
 		</div>
 	);
 }
 
-function Layer( { l, check, working, onAct, onToggle, stats, metrics, days, series } ) {
+function Layer( { l, check, working, onAct, onToggle, stats, days } ) {
 	const off = l.enabled === false;
 	return (
 		<li className="purgekit-layer" id={ `purgekit-layer-${ l.id }` }>
@@ -125,7 +112,7 @@ function Layer( { l, check, working, onAct, onToggle, stats, metrics, days, seri
 					) }
 				</div>
 				<Outcome label={ __( 'Last purge', 'purgekit' ) } result={ l.last } empty={ __( 'No purge recorded yet', 'purgekit' ) } />
-				<Numbers stats={ stats } metrics={ metrics } days={ days } series={ series } />
+				<Numbers stats={ stats } days={ days } />
 				<Outcome label={ __( 'Last check', 'purgekit' ) } result={ check } empty={ __( 'Not checked yet', 'purgekit' ) } staleAfterDays={ STALE_DAYS } />
 			</div>
 			<div className="purgekit-layer__actions">
@@ -143,7 +130,7 @@ function Layer( { l, check, working, onAct, onToggle, stats, metrics, days, seri
 	);
 }
 
-export default function Layers() {
+export default function Layers( { goTo } ) {
 	const [ layers, setLayers ] = useState( [] );
 	const [ busy, setBusy ] = useState( {} );
 	const [ checks, setChecks ] = useState( {} );
@@ -222,6 +209,11 @@ export default function Layers() {
 				<Button variant="secondary" isBusy={ checkingAll } disabled={ checkingAll || detected.length === 0 } onClick={ checkAll }>
 					{ __( 'Check all connections', 'purgekit' ) }
 				</Button>
+				{ goTo && (
+					<Button variant="secondary" onClick={ () => goTo( 'charts' ) }>
+						{ __( 'Figures and charts', 'purgekit' ) }
+					</Button>
+				) }
 				<Button variant="tertiary" isBusy={ refreshing } disabled={ refreshing } onClick={ () => { load(); loadNumbers(); } }>
 					{ __( 'Refresh', 'purgekit' ) }
 				</Button>
@@ -234,7 +226,7 @@ export default function Layers() {
 					<h3>{ g.name }</h3>
 					<ul className="purgekit-layer-list">
 						{ g.layers.map( ( l ) => (
-							<Layer key={ l.id } l={ l } stats={ numbers.layers?.[ l.id ] } metrics={ numbers.metrics?.[ l.id ] } series={ numbers.series?.[ l.id ] } days={ numbers.days } check={ checks[ l.id ] || l.checked } working={ busy[ l.id ] } onAct={ act } onToggle={ toggle } />
+							<Layer key={ l.id } l={ l } stats={ numbers.layers?.[ l.id ] } days={ numbers.days } check={ checks[ l.id ] || l.checked } working={ busy[ l.id ] } onAct={ act } onToggle={ toggle } />
 						) ) }
 					</ul>
 				</section>

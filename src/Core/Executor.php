@@ -43,7 +43,7 @@ final class Executor {
 		$results  = array();
 		$left_out = 0;
 		foreach ( $layers as $layer ) {
-			$why = $this->skipReason( $layer );
+			$why = $this->skipReason( $layer ) ?? ( null === $only ? $this->lightReason( $layer, $plan ) : null );
 			if ( null !== $why ) {
 				$results[] = new LayerResult( $layer->id(), LayerResult::SKIPPED, $why );
 				++$left_out;
@@ -62,6 +62,17 @@ final class Executor {
 			return new Run( Run::SKIPPED, $results, $plan ); // Every layer was switched off or paused: nothing was purged.
 		}
 		return Run::fromResults( $results, $plan );
+	}
+
+	/** A small site-wide change (a menu, a widget) only needs the page caches: the rest is rebuilt for nothing. */
+	private function lightReason( \PurgeKit\Layers\LayerInterface $layer, PurgePlan $plan ): ?string {
+		if ( ! $plan->all || $plan->deep ) {
+			return null;
+		}
+		if ( $layer->tier() <= \PurgeKit\Layers\Tier::OBJECT || $layer instanceof \PurgeKit\Layers\OptInPurge ) {
+			return 'Left alone: this change only affects pages.';
+		}
+		return null;
 	}
 
 	/** Everything, or the URLs, plus the cache tags on a layer that understands them. */

@@ -6,6 +6,9 @@ use PurgeKit\Core\Queue;
 
 /** Turns WordPress events into queued Changes. */
 final class Hooks {
+	/** Site-wide changes that only alter what pages look like: they need the page caches cleared, not the object cache. */
+	private const LIGHT_HOOKS = array( 'wp_create_nav_menu', 'wp_update_nav_menu', 'wp_update_nav_menu_item', 'wp_delete_nav_menu', 'customize_save_after' );
+
 	public function __construct( private Queue $queue, private ?PostUrlExpander $expander = null, private ?Dependencies $dependencies = null ) {}
 
 	public function register(): void {
@@ -28,12 +31,17 @@ final class Hooks {
 		add_action( 'wp_insert_comment', array( $this, 'on_comment_insert' ), 10, 2 );
 		add_action( 'transition_comment_status', array( $this, 'on_comment_status' ), 10, 3 );
 		add_action( 'updated_option', array( $this, 'on_option' ) );
-		add_action( 'woocommerce_product_set_stock', array( $this, 'on_stock' ) );
+		// Stock status (in stock / out of stock / backorder) changes what shoppers see; every sale changes the quantity. Quantity tracking is opt-in.
+		add_action( 'woocommerce_product_set_stock_status', array( $this, 'on_stock_status' ) );
+		add_action( 'woocommerce_variation_set_stock_status', array( $this, 'on_stock_status' ) );
+		if ( apply_filters( 'purgekit_track_stock_quantity', false ) ) {
+			add_action( 'woocommerce_product_set_stock', array( $this, 'on_stock' ) );
+		}
 		add_action( 'acf/save_post', array( $this, 'on_acf' ) );
 		// WooCommerce starts and ends scheduled sales from cron, without any post status change.
 		add_action( 'woocommerce_scheduled_sales', array( $this, 'sales_begin' ), 0 );
 		add_action( 'woocommerce_scheduled_sales', array( $this, 'sales_end' ), 999 );
-		foreach ( array( 'wp_create_nav_menu', 'wp_update_nav_menu', 'wp_update_nav_menu_item', 'wp_delete_nav_menu', 'customize_save_after', 'switch_theme', 'activated_plugin', 'deactivated_plugin', 'upgrader_process_complete' ) as $hook ) {
+		foreach ( array_merge( self::LIGHT_HOOKS, array( 'switch_theme', 'activated_plugin', 'deactivated_plugin', 'deleted_plugin', 'deleted_theme', 'upgrader_process_complete' ) ) as $hook ) {
 			add_action( $hook, array( $this, 'on_site_wide' ) );
 		}
 	}
@@ -201,7 +209,16 @@ final class Hooks {
 			array( 'blogname', 'blogdescription', 'page_on_front', 'show_on_front', 'permalink_structure', 'sidebars_widgets' )
 		);
 		if ( in_array( $option, (array) $watched, true ) ) {
-			$this->queue->add( Change::siteWide( 'option', array( 'option' => $option ) ) );
+			$this->queue->add( Change::siteWide( 'option', array( 'option' => $option ), false ) );
+		}
+	}
+
+	/** @param mixed $product_id Product or variation ID (WooCommerce passes an ID here, not an object). */
+	public function on_stock_status( mixed $product_id ): void {
+		$id = is_numeric( $product_id ) ? (int) $product_id : 0;
+		if ( $id > 0 ) {
+			$parent = (int) wp_get_post_parent_id( $id );
+			$this->queue->add( Change::forUrls( 'stock', array(), array( 'post_id' => $parent > 0 ? $parent : $id ) ) );
 		}
 	}
 
@@ -235,12 +252,13 @@ final class Hooks {
 
 	public function on_acf( mixed $post_id ): void {
 		if ( 'options' === $post_id ) {
-			$this->queue->add( Change::siteWide( 'acf_options' ) );
+			$this->queue->add( Change::siteWide( 'acf_options', array(), false ) );
 		}
 	}
 
 	public function on_site_wide(): void {
-		$this->queue->add( Change::siteWide( current_action() ) );
+		$hook = current_action();
+		$this->queue->add( Change::siteWide( $hook, array(), ! in_array( $hook, self::LIGHT_HOOKS, true ) ) );
 	}
 
 	private function queue_comment_post( int $comment_id ): void {

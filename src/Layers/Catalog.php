@@ -298,7 +298,259 @@ final class Catalog {
 					pantheon_wp_clear_edge_paths( array_keys( $paths ) );
 				}
 			),
+			// The layers below were added on 2026-12-15. Each call was read in the plugin's own source (wordpress.org
+			// download or its GitHub repository) and is guarded, so a different version fails loudly instead of silently.
+			//
+			// Super Page Cache (wp-cloudflare-page-cache): the static facade SPC\Modules\Cache_Controller::purge_all() and
+			// ::purge_urls() (src/Modules/Cache_Controller.php). They also clear the Cloudflare cache the plugin manages.
+			// The preloader is switched off and the purge runs now, because PurgeKit warms pages itself.
+			new CallbackLayer(
+				'super-page-cache',
+				'Super Page Cache',
+				Tier::PLUGIN,
+				static fn() => class_exists( 'SPC\\Modules\\Cache_Controller' ),
+				static function () {
+					$controller = 'SPC\\Modules\\Cache_Controller';
+					$error      = '';
+					if ( ! method_exists( $controller, 'purge_all' ) ) {
+						throw new \RuntimeException( 'This Super Page Cache version has no Cache_Controller::purge_all().' );
+					}
+					if ( ! $controller::purge_all( true, false, true, $error ) ) {
+						throw new \RuntimeException( 'Super Page Cache did not purge.' );
+					}
+				},
+				static function ( array $urls ) {
+					$controller = 'SPC\\Modules\\Cache_Controller';
+					if ( ! method_exists( $controller, 'purge_urls' ) ) {
+						throw new \RuntimeException( 'This Super Page Cache version has no Cache_Controller::purge_urls().' );
+					}
+					if ( ! $controller::purge_urls( array_values( $urls ), false ) ) {
+						throw new \RuntimeException( 'Super Page Cache did not purge these URLs.' );
+					}
+				}
+			),
+			// Jetpack Boost: the public actions in app/modules/optimizations/page-cache/pre-wordpress/boost-cache-actions.php.
+			// They exist only while the Page Cache module is on, which is also when there is something to purge.
+			new CallbackLayer(
+				'jetpack-boost',
+				'Jetpack Boost',
+				Tier::PLUGIN,
+				static fn() => defined( 'JETPACK_BOOST_VERSION' ) && has_action( 'jetpack_boost_clear_page_cache_all' ),
+				static fn() => do_action( 'jetpack_boost_clear_page_cache_all' ),
+				static function ( array $urls ) {
+					foreach ( $urls as $url ) {
+						do_action( 'jetpack_boost_clear_page_cache_url', $url );
+					}
+				},
+				Fingerprint::header( 'x-jetpack-boost-cache', '/^hit$/i', 'Jetpack Boost' )
+			),
+			// SpeedyCache: SpeedyCache\Delete::run() and ::url(), the calls its own abilities API makes (main/abilitiesregister.php).
+			new CallbackLayer(
+				'speedycache',
+				'SpeedyCache',
+				Tier::PLUGIN,
+				static fn() => defined( 'SPEEDYCACHE_VERSION' ) && class_exists( 'SpeedyCache\\Delete' ),
+				static function () {
+					$delete = 'SpeedyCache\\Delete';
+					if ( ! method_exists( $delete, 'run' ) ) {
+						throw new \RuntimeException( 'This SpeedyCache version has no Delete::run().' );
+					}
+					$delete::run( array() );
+				},
+				static function ( array $urls ) {
+					$delete = 'SpeedyCache\\Delete';
+					if ( ! method_exists( $delete, 'url' ) ) {
+						throw new \RuntimeException( 'This SpeedyCache version has no Delete::url().' );
+					}
+					$delete::url( array_values( $urls ) );
+				},
+				Fingerprint::body( '/<!-- Cached by SpeedyCache/', 'SpeedyCache' )
+			),
+			// Powered Cache: PoweredCache\Utils\clean_site_cache_dir() and delete_page_cache() (includes/utils.php). Not
+			// powered_cache_flush(), which also empties the object cache.
+			new CallbackLayer(
+				'powered-cache',
+				'Powered Cache',
+				Tier::PLUGIN,
+				static fn() => defined( 'POWERED_CACHE_VERSION' ) && function_exists( 'PoweredCache\\Utils\\clean_site_cache_dir' ),
+				static function () {
+					$clean = 'PoweredCache\\Utils\\clean_site_cache_dir';
+					if ( ! is_callable( $clean ) ) {
+						throw new \RuntimeException( 'This Powered Cache version has no Utils\\clean_site_cache_dir().' );
+					}
+					$clean();
+				},
+				static function ( array $urls ) {
+					$delete = 'PoweredCache\\Utils\\delete_page_cache';
+					if ( ! is_callable( $delete ) ) {
+						throw new \RuntimeException( 'This Powered Cache version has no Utils\\delete_page_cache().' );
+					}
+					foreach ( $urls as $url ) {
+						$delete( $url );
+					}
+				}
+			),
+			// Cachify: Cachify::flush_total_cache() (the call its WP-CLI command makes) and ::remove_page_cache_by_url()
+			// (inc/class-cachify.php). The comment is written into every page it caches.
+			new CallbackLayer(
+				'cachify',
+				'Cachify',
+				Tier::PLUGIN,
+				static fn() => defined( 'CACHIFY_FILE' ) && class_exists( 'Cachify' ),
+				static function () {
+					if ( ! method_exists( 'Cachify', 'flush_total_cache' ) ) {
+						throw new \RuntimeException( 'This Cachify version has no Cachify::flush_total_cache().' );
+					}
+					\Cachify::flush_total_cache();
+				},
+				static function ( array $urls ) {
+					if ( ! method_exists( 'Cachify', 'remove_page_cache_by_url' ) ) {
+						throw new \RuntimeException( 'This Cachify version has no Cachify::remove_page_cache_by_url().' );
+					}
+					foreach ( $urls as $url ) {
+						\Cachify::remove_page_cache_by_url( $url );
+					}
+				},
+				Fingerprint::body( '/Cachify \\| https:\\/\\/cachify\\.pluginkollektiv\\.org/', 'Cachify' )
+			),
+			// Hyper Cache: the plugin keeps its object in HyperCache::$instance and clears everything with ->clean() (plugin.php).
+			// It can only purge a post by ID, so a URL purge clears the whole cache.
+			new CallbackLayer(
+				'hyper-cache',
+				'Hyper Cache',
+				Tier::PLUGIN,
+				static fn() => class_exists( 'HyperCache' ),
+				static function () {
+					$instance = class_exists( 'HyperCache' ) && isset( \HyperCache::$instance ) ? \HyperCache::$instance : null;
+					if ( ! is_object( $instance ) || ! method_exists( $instance, 'clean' ) ) {
+						throw new \RuntimeException( 'This Hyper Cache version has no HyperCache::$instance->clean().' );
+					}
+					$instance->clean();
+				},
+				null,
+				Fingerprint::header( 'x-hyper-cache', '/^hit/i', 'Hyper Cache' )
+			),
+			// Surge: expire( '/' ) is what `wp surge flush` does; the plugin applies it in its own shutdown hook. When
+			// PurgeKit runs after that hook has fired, the files are deleted instead (the CLI's --delete). Surge has no
+			// purge-by-URL, so a URL purge expires everything.
+			new CallbackLayer(
+				'surge',
+				'Surge',
+				Tier::PLUGIN,
+				static fn() => function_exists( 'Surge\\expire' ) && defined( 'Surge\\CACHE_DIR' ),
+				static function () {
+					$expire = 'Surge\\expire';
+					if ( ! is_callable( $expire ) ) {
+						throw new \RuntimeException( 'This Surge version has no expire().' );
+					}
+					$expire( '/' );
+					if ( did_action( 'shutdown' ) ) {
+						$dir = constant( 'Surge\\CACHE_DIR' );
+						if ( is_dir( $dir ) ) {
+							$files = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::CHILD_FIRST );
+							foreach ( $files as $file ) {
+								if ( $file->isDir() ) {
+										rmdir( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+								} else {
+									wp_delete_file( $file->getPathname() );
+								}
+							}
+						}
+					}
+				},
+				null,
+				Fingerprint::header( 'x-cache', '/^hit$/i', 'Surge' )
+			),
+			// Servebolt: the plugin's documented helper functions sb_purge_all() and sb_purge_url()
+			// (src/Servebolt/CachePurge/ThirdPartyFunctions.php). They return false when the current driver cannot do it.
+			new CallbackLayer(
+				'servebolt',
+				'Servebolt',
+				Tier::HOST,
+				static fn() => function_exists( 'sb_purge_all' ),
+				static function () {
+					if ( true !== sb_purge_all() ) {
+						throw new \RuntimeException( 'Servebolt did not purge everything.' );
+					}
+				},
+				static function ( array $urls ) {
+					foreach ( $urls as $url ) {
+						if ( true !== sb_purge_url( $url ) ) {
+							// The driver cannot purge one URL (or it failed): clear everything instead.
+							if ( true !== sb_purge_all() ) {
+								throw new \RuntimeException( 'Servebolt did not purge a URL.' );
+							}
+							return;
+						}
+					}
+				}
+			),
+			// RunCloud (RunCache plugin): RunCache\Core\Purger, built the way the plugin's own WP-CLI command does (src/Cli/RunCache.php).
+			new CallbackLayer(
+				'runcache',
+				'RunCloud (RunCache)',
+				Tier::HOST,
+				static fn() => defined( 'RUNCACHE_VERSION' ) && class_exists( 'RunCache\\Core\\Purger' ),
+				static function () {
+					$class  = 'RunCache\\Core\\Purger';
+					$purger = new $class();
+					if ( ! method_exists( $purger, 'purge_all' ) || ! $purger->purge_all() ) {
+						throw new \RuntimeException( 'RunCache did not purge everything.' );
+					}
+				},
+				static function ( array $urls ) {
+					$class  = 'RunCache\\Core\\Purger';
+					$purger = new $class();
+					if ( ! method_exists( $purger, 'purge_by_url' ) ) {
+						throw new \RuntimeException( 'This RunCache version has no Purger::purge_by_url().' );
+					}
+					foreach ( $urls as $url ) {
+						$purger->purge_by_url( $url );
+					}
+				}
+			),
+			// Endurance Page Cache, used by older Bluehost and HostGator installs: the plugin's object is the global $epc,
+			// and force_purge skips its own throttle (github.com/bluehost/endurance-page-cache). The current Bluehost / HostGator
+			// plugin builds its cache purger privately and has no public hook, so it is not covered here.
+			new CallbackLayer(
+				'endurance-page-cache',
+				'Endurance Page Cache (Bluehost, HostGator)',
+				Tier::HOST,
+				static fn() => class_exists( 'Endurance_Page_Cache' ),
+				static function () {
+					self::withEndurance( static fn( $epc ) => $epc->purge_all() );
+				},
+				static function ( array $urls ) {
+					self::withEndurance(
+						static function ( $epc ) use ( $urls ) {
+							foreach ( $urls as $url ) {
+								$epc->purge_single( $url );
+							}
+						}
+					);
+				}
+			),
 		);
+	}
+
+	/**
+	 * Runs a call on Endurance Page Cache's global object with its throttle switched off.
+	 *
+	 * @param callable(object): mixed $call
+	 * @throws \RuntimeException When the plugin's object is not there.
+	 */
+	private static function withEndurance( callable $call ): void {
+		$epc = $GLOBALS['epc'] ?? null;
+		if ( ! is_object( $epc ) || ! method_exists( $epc, 'purge_all' ) || ! method_exists( $epc, 'purge_single' ) ) {
+			throw new \RuntimeException( 'Endurance Page Cache is not loaded.' );
+		}
+		$previous         = $epc->force_purge ?? false;
+		$epc->force_purge = true;
+		try {
+			$call( $epc );
+		} finally {
+			$epc->force_purge = $previous;
+		}
 	}
 
 	/**
@@ -407,6 +659,32 @@ final class Catalog {
 					}
 					if ( ! $cleared ) {
 						throw new \RuntimeException( 'This Perfmatters version has neither CSS::clear_used_css() nor Minify::clear_minified().' );
+					}
+				}
+			),
+			// Spectra (Ultimate Addons for Gutenberg): what its own `wp spectra regenerate-css` command does
+			// (classes/commands/class-spectra-regenerate-assets-command.php): rebuild the stylesheet and move the asset version.
+			$layer(
+				'spectra',
+				'Spectra CSS files',
+				static fn() => class_exists( 'UAGB_Admin_Helper' ),
+				static function () {
+					if ( ! method_exists( 'UAGB_Admin_Helper', 'create_specific_stylesheet' ) || ! method_exists( 'UAGB_Admin_Helper', 'update_admin_settings_option' ) ) {
+						throw new \RuntimeException( 'This Spectra version has no UAGB_Admin_Helper::create_specific_stylesheet().' );
+					}
+					\UAGB_Admin_Helper::create_specific_stylesheet();
+					\UAGB_Admin_Helper::update_admin_settings_option( '__uagb_asset_version', time() );
+				}
+			),
+			// Fast Velocity Minify: fvm_purge_static_files() empties its minified files and bumps the file version
+			// (inc/common.php). Not fvm_purge_others(), which calls other cache plugins.
+			$layer(
+				'fast-velocity-minify',
+				'Fast Velocity Minify files',
+				static fn() => function_exists( 'fvm_purge_static_files' ),
+				static function () {
+					if ( false === fvm_purge_static_files() ) {
+						throw new \RuntimeException( 'Fast Velocity Minify did not clear its files.' );
 					}
 				}
 			),

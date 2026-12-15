@@ -151,7 +151,7 @@ final class Services {
 		$s->expander = new PostUrlExpander();
 		$s->flusher  = new Flusher(
 			$s->queue,
-			new Planner( $s->expander, home_url(), $s->settings->excludePaths(), $s->settings->cacheTags() ? array( $s->expander, 'tags' ) : null ),
+			new Planner( $s->expander, home_url(), $s->settings->excludePaths(), $s->settings->cacheTags() ? array( $s->expander, 'tags' ) : null, max( 1, (int) apply_filters( 'purgekit_max_targeted_urls', Planner::MAX_TARGETED_URLS ) ) ),
 			new Executor(
 				$s->registry,
 				new WpClock(),
@@ -163,10 +163,26 @@ final class Services {
 				if ( ! $s->settings->warmEnabled() ) {
 					return;
 				}
-				$s->warmer->enqueue( $plan, $s->settings->warmSitemapLimit() );
-				if ( ! wp_next_scheduled( 'purgekit_warm' ) ) {
-					wp_schedule_single_event( time() + 5, 'purgekit_warm' );
+				// Nothing to warm when no page cache (plugin, host, proxy or CDN) is running: pages are built on every visit anyway.
+				$has_page_cache = false;
+				foreach ( $s->registry->active() as $layer ) {
+					$has_page_cache = $has_page_cache || $layer->tier() >= \PurgeKit\Layers\Tier::PLUGIN;
 				}
+				if ( ! $has_page_cache ) {
+					return;
+				}
+				$s->warmer->enqueue( $plan, $s->settings->warmSitemapLimit() );
+				// Warm once a run of edits or an import is over: 30 seconds after the last purge, and never more than 5 minutes after the first.
+				$now   = time();
+				$first = (int) $s->store->get( 'warm_first_at', 0 );
+				if ( $first <= 0 || $first + 5 * MINUTE_IN_SECONDS < $now ) {
+					$first = $now;
+					$s->store->set( 'warm_first_at', $first );
+				}
+				$delay = max( 5, (int) apply_filters( 'purgekit_preload_delay', 30 ) );
+				$at    = max( $now + 5, min( $now + $delay, $first + 5 * MINUTE_IN_SECONDS ) );
+				wp_clear_scheduled_hook( 'purgekit_warm' );
+				wp_schedule_single_event( $at, 'purgekit_warm' );
 			},
 			static function ( string $source, Run $run ) use ( $s ) {
 				if ( in_array( $run->status, array( Run::OK, Run::PARTIAL, Run::FAILED ), true ) ) {
@@ -195,7 +211,7 @@ final class Services {
 		$s->scheduled = new ScheduledPurges( $s->store, home_url() );
 		$s->scheduler = new ScheduledRunner( $s->scheduled, $s->flusher );
 
-		$dirs       = apply_filters( 'purgekit_fingerprint_dirs', array( get_theme_root(), WP_PLUGIN_DIR ) );
+		$dirs       = apply_filters( 'purgekit_fingerprint_dirs', array( get_theme_root(), WP_PLUGIN_DIR, WPMU_PLUGIN_DIR ) );
 		$exts       = apply_filters( 'purgekit_fingerprint_extensions', array( 'php', 'js', 'css', 'json', 'html' ) );
 		$s->scanner = new FileScanner( $s->store, (array) $dirs, (array) $exts );
 		$s->sampler = new MetricSampler( $s->registry, $s->store );

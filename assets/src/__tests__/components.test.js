@@ -7,6 +7,7 @@ import Health from '../components/Health';
 import Wizard from '../components/Wizard';
 import Impact from '../components/Impact';
 import Layers from '../components/Layers';
+import Charts from '../components/Charts';
 import Compare, { findGaps, inUse, totals } from '../components/Compare';
 import Settings from '../components/Settings';
 import History, { groupRows } from '../components/History';
@@ -973,20 +974,21 @@ test( 'Layers: a warning check and an old check are marked', async () => {
 } );
 
 
-test( 'Layers show live numbers and the purge statistics of each layer', async () => {
+test( 'Layers show the purge statistics of each layer, and the live figures are on the Charts page', async () => {
 	api.getLayers.mockResolvedValue( [ { id: 'opcache', label: 'PHP OPcache', tier: 20, tier_label: 'PHP', detected: true, enabled: true, order: 1, last: null, checked: null } ] );
 	api.getLayerStats.mockResolvedValue( { days: 30, layers: { opcache: { purges: 12, failed: 2, avg_ms: 340, slowest_ms: 900, success_rate: 86, full: 12, urls: 0 } }, metrics: { opcache: [ { label: 'Hit rate', value: '93.3%' } ] } } );
 	render( <Layers /> );
-	expect( await screen.findByText( '93.3%' ) ).toBeInTheDocument();
-	expect( screen.getByText( '12' ) ).toBeInTheDocument();
+	expect( await screen.findByText( '12' ) ).toBeInTheDocument();
+	expect( screen.queryByText( '93.3%' ) ).not.toBeInTheDocument();
 	expect( screen.getByText( '340 ms' ) ).toBeInTheDocument();
 	expect( screen.getByText( /purges, 30 days/i ) ).toBeInTheDocument();
 } );
 
-test( 'Layers draw a meter that turns red when the memory is nearly full', async () => {
-	api.getLayers.mockResolvedValue( [ { id: 'opcache', label: 'PHP OPcache', tier: 20, tier_label: 'PHP', detected: true, enabled: true, order: 1, last: null, checked: null } ] );
+test( 'Charts draw a meter that turns red when the memory is nearly full', async () => {
+	api.getLayers.mockResolvedValue( [ { id: 'opcache', label: 'PHP OPcache', tier: 5, tier_label: 'PHP code cache', detected: true, enabled: true, order: 1, last: null, checked: null } ] );
 	api.getLayerStats.mockResolvedValue( { days: 30, layers: {}, metrics: { opcache: [ { label: 'Memory', value: '120 MB of 128 MB used (94%)', percent: 94, meter: 'usage' }, { label: 'Hit rate', value: '99.0%', percent: 99, meter: 'quality' } ] } } );
-	render( <Layers /> );
+	api.getCompare.mockResolvedValue( { probe: null, probe_series: [] } );
+	render( <Charts /> );
 	const memory = await screen.findByRole( 'meter', { name: 'Memory' } );
 	expect( memory ).toHaveClass( 'is-bad' );
 	expect( memory ).toHaveAttribute( 'aria-valuenow', '94' );
@@ -1006,19 +1008,31 @@ test( 'Impact lists the numbers of every cache layer', async () => {
 } );
 
 
-test( 'Layers draw how a figure moved when there are saved points, and nothing for a single point', async () => {
+test( 'Charts draw how a figure moved when there are saved points, and ask for patience with a single point', async () => {
 	api.getLayers.mockResolvedValue( [ { id: 'object-cache', label: 'Object cache', tier: 10, tier_label: 'Object cache', detected: true, enabled: true, order: 1, last: null, checked: null } ] );
 	api.getLayerStats.mockResolvedValue( {
 		days: 30,
-		layers: {},
+		layers: { 'object-cache': { purges: 4, failed: 1, avg_ms: 12, slowest_ms: 30, success_rate: 80 } },
 		metrics: { 'object-cache': [ { label: 'Keys', value: '1,200', number: 1200 }, { label: 'Hit rate', value: '90.0%', percent: 90, meter: 'quality' } ] },
 		series: { 'object-cache': { Keys: [ [ 1000, 900 ], [ 90000, 1200 ] ], 'Hit rate': [ [ 1000, 90 ] ] } },
 	} );
-	render( <Layers /> );
+	api.getCompare.mockResolvedValue( { probe: { total: 4, cached: 3, percent: 75, pages: [] }, probe_series: [ [ 1000, 50 ], [ 90000, 75 ] ] } );
+	render( <Charts /> );
 	expect( await screen.findByRole( 'img', { name: /keys over the last 1 days: from 900 to 1200/i } ) ).toBeInTheDocument();
+	expect( screen.getByRole( 'img', { name: /pages answered from a cache over the last 1 days: from 50 to 75/i } ) ).toBeInTheDocument();
 	expect( screen.queryByRole( 'img', { name: /hit rate over/i } ) ).not.toBeInTheDocument();
+	expect( screen.getByText( /collecting data/i ) ).toBeInTheDocument();
+	expect( screen.getByText( '4 purges' ) ).toBeInTheDocument();
+	expect( screen.getByText( '1 failed' ) ).toBeInTheDocument();
 } );
 
+test( 'Charts say so when there is nothing to chart yet', async () => {
+	api.getLayers.mockResolvedValue( [] );
+	api.getLayerStats.mockResolvedValue( { days: 30, layers: {}, metrics: {}, series: {} } );
+	api.getCompare.mockResolvedValue( { probe: null, probe_series: [] } );
+	render( <Charts /> );
+	expect( await screen.findByText( /nothing to chart yet/i ) ).toBeInTheDocument();
+} );
 
 const COMPARE = {
 	days: 30,

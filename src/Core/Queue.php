@@ -16,6 +16,7 @@ final class Queue {
 			'urls'      => $change->urls,
 			'site_wide' => $change->site_wide,
 			'context'   => $change->context,
+			'deep'      => $change->deep,
 		);
 		$now   = time();
 		$this->store->set( 'queue_events', $this->events() + 1 );
@@ -27,11 +28,15 @@ final class Queue {
 			if ( 'queue_overflow' === $existing['type'] ) {
 				return; // Everything is purged anyway.
 			}
-			if ( $existing['site_wide'] === $row['site_wide'] && $existing['urls'] === $row['urls'] && $existing['type'] === $row['type'] && ( $existing['context'] ?? array() ) == $row['context'] ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- array order is irrelevant here.
+			if ( $existing['site_wide'] === $row['site_wide'] && $existing['urls'] === $row['urls'] && $existing['type'] === $row['type'] && ( $existing['deep'] ?? true ) === $row['deep'] && ( $existing['context'] ?? array() ) == $row['context'] ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- array order is irrelevant here.
 				return;
 			}
 		}
 		if ( count( $items ) >= self::MAX_ROWS ) {
+			$deep = $row['deep'];
+			foreach ( $items as $existing ) {
+				$deep = $deep || ( $existing['site_wide'] && ( $existing['deep'] ?? true ) );
+			}
 			// Keeping and rewriting thousands of rows on every save would slow the import down more than a full purge costs.
 			$items = array(
 				array(
@@ -39,6 +44,7 @@ final class Queue {
 					'urls'      => array(),
 					'site_wide' => true,
 					'context'   => array( 'rows' => count( $items ) ),
+					'deep'      => $deep,
 				),
 			);
 		} else {
@@ -78,12 +84,13 @@ final class Queue {
 	public function peek( bool $escalate = true ): array {
 		$items = $this->load();
 
-		foreach ( $escalate ? $items : array() as $item ) {
-			if ( $item['site_wide'] ) {
-				return array( Change::siteWide( 'escalated' ) );
+		if ( $escalate ) {
+			$wide = array_filter( $items, static fn( array $i ) => $i['site_wide'] );
+			if ( $wide ) {
+				return array( Change::siteWide( 'escalated', array(), array() !== array_filter( $wide, static fn( array $i ) => $i['deep'] ?? true ) ) );
 			}
 		}
-		return array_map( static fn( array $i ) => new Change( $i['type'], $i['urls'], (bool) $i['site_wide'], $i['context'] ), $items );
+		return array_map( static fn( array $i ) => new Change( $i['type'], $i['urls'], (bool) $i['site_wide'], $i['context'], (bool) ( $i['deep'] ?? true ) ), $items );
 	}
 
 	private function load(): array {

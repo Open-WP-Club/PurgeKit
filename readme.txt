@@ -4,7 +4,7 @@ Tags: cache, purge cache, clear cache, cloudflare, varnish
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,7 +35,7 @@ PurgeKit notices when your site changes, then clears every cache layer it finds,
 
 **Supported layers**
 
-Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder and Autoptimize files can be cleared too (opt-in).
+Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Super Page Cache, Jetpack Boost, SpeedyCache, Powered Cache, Cachify, Hyper Cache, Surge, Servebolt, RunCloud, Endurance Page Cache (Bluehost, HostGator), Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder and Autoptimize, Spectra and Fast Velocity Minify files can be cleared too (opt-in).
 
 **Developers**
 
@@ -99,6 +99,17 @@ When you configure CDN77, PurgeKit sends your API token and either a "purge ever
 Varnish purge requests and cache warming only go to your own site and server.
 
 == Changelog ==
+
+= 0.6.0 =
+* New: a Charts page. The live figures of each cache layer (hit rate, memory, keys, evictions) moved here from the Dashboard, drawn as charts with a scale and dates, next to what the layer's purges did, a purges-per-layer comparison, and how the share of cached pages moves over time. The Dashboard keeps the layer list and its actions, with a button to the Charts page.
+* New: layers for Super Page Cache, Jetpack Boost, SpeedyCache, Powered Cache, Cachify, Hyper Cache, Surge, Servebolt, RunCloud (RunCache) and Endurance Page Cache (older Bluehost and HostGator sites), and file layers for Spectra and Fast Velocity Minify (opt-in). Hostinger's CDN is already cleared through the LiteSpeed Cache layer.
+* Improved: a menu, widget, Customizer or ACF options change, and a scheduled flush, only clear the page caches and CDNs. The object cache, OPcache, APCu, transients and generated CSS/JS files stay. Switching theme, activating, deactivating, deleting or updating a plugin or theme, a file change and "Flush everything" still clear every layer.
+* Improved: a change that touches more than 100 pages (a bulk edit, an import) becomes one full purge. Change the limit with the `purgekit_max_targeted_urls` filter.
+* Improved: WooCommerce no longer purges on every sale. A product is purged when its stock status changes (in stock, out of stock, backorder). Turn quantity tracking back on with `add_filter( 'purgekit_track_stock_quantity', '__return_true' );`.
+* Improved: files changed in wp-admin are noticed straight away: plugins and themes added, updated or deleted, and saves in the Theme and Plugin File Editors. While somebody is in wp-admin the file scan also runs every 5 minutes. Must-use plugins are scanned too.
+* Improved: cache warming starts 30 seconds after the last purge (at most 5 minutes after the first), and is skipped when no page cache is running.
+* Improved: the webhook accepts at most 500 URLs and refuses a request whose URLs all belong to other sites.
+* Fix: a plugin or theme folder with an unreadable subfolder no longer stops the file scan.
 
 = 0.5.0 =
 * Changed (breaking for deploy scripts): the deploy webhook must say what to purge. Send `urls` (a list) or `"all": true`; a request with neither is refused with 400 instead of purging everything. To keep the old behaviour, use `add_filter( 'purgekit_webhook_allow_empty', '__return_true' );`.

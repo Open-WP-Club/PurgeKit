@@ -2,6 +2,9 @@
 namespace PurgeKit\Core;
 
 final class Planner {
+	/** Past this many different pages a plan turns into one full purge. */
+	public const MAX_TARGETED_URLS = 100;
+
 	private string $host;
 	private string $home;
 
@@ -15,7 +18,7 @@ final class Planner {
 	 * @param string[]                         $exclude Path patterns ("/cart/*") that are never purged by an automatic or rule-driven flush.
 	 * @param callable(Change): string[]|null  $tagger  Names the cache tags a change invalidates. Null turns tag purging off.
 	 */
-	public function __construct( private UrlExpander $expander, string $home_url, array $exclude = array(), ?callable $tagger = null ) {
+	public function __construct( private UrlExpander $expander, string $home_url, array $exclude = array(), ?callable $tagger = null, private int $max_urls = self::MAX_TARGETED_URLS ) {
 		$this->tagger = $tagger;
 		foreach ( $exclude as $pattern ) {
 			$pattern = trim( (string) $pattern );
@@ -37,10 +40,12 @@ final class Planner {
 		$tags    = array();
 		$reasons = array();
 		$all     = false;
+		$deep    = false;
 		foreach ( $changes as $change ) {
 			$reason = $this->reason( $change );
 			if ( $change->site_wide ) {
 				$all            = true;
+				$deep           = $deep || $change->deep;
 				$reasons['*'][] = $reason;
 				continue;
 			}
@@ -59,7 +64,12 @@ final class Planner {
 				}
 			}
 		}
-		$plan          = $all ? PurgePlan::everything() : PurgePlan::forUrls( array_keys( $urls ), array_keys( $tags ) );
+		// A bulk edit or import touching hundreds of pages is cheaper and safer as one full purge than page by page.
+		if ( ! $all && count( $urls ) > $this->max_urls ) {
+			$all            = true;
+			$reasons['*'][] = 'more than ' . $this->max_urls . ' pages changed';
+		}
+		$plan          = $all ? PurgePlan::everything( $deep ) : PurgePlan::forUrls( array_keys( $urls ), array_keys( $tags ) );
 		$plan->reasons = array_map( static fn( $items ) => array_values( array_unique( $items ) ), $reasons );
 		return $plan;
 	}

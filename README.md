@@ -29,7 +29,7 @@ Free and open source (GPL-2.0-or-later). No paid tier, no telemetry.
 
 ### Supported layers
 
-Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder, Autoptimize, Perfmatters and Oxygen (universal CSS) files can be cleared too (opt-in).
+Object cache, PHP OPcache and APCu (opt-in), database transients (opt-in), WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, WP-Optimize, FlyingPress, Swift Performance, Breeze, Nginx Helper, Nginx FastCGI cache, Varnish, SiteGround, WP Engine, Kinsta, SpinupWP, Pantheon, Hummingbird, NitroPack, Super Page Cache, Jetpack Boost, SpeedyCache, Powered Cache, Cachify, Hyper Cache, Surge, Servebolt, RunCloud, Endurance Page Cache (Bluehost, HostGator), Cloudflare, Amazon CloudFront, Fastly, Bunny CDN, CDN77, KeyCDN, Sucuri and a custom webhook. Elementor, Divi, Beaver Builder, Autoptimize, Spectra, Fast Velocity Minify, Perfmatters and Oxygen (universal CSS) files can be cleared too (opt-in).
 
 ## Install
 

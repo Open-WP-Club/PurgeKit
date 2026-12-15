@@ -1104,3 +1104,58 @@
 	height: 8px;
 	margin: 0 0 8px;
 }
+
+.purgekit-chart {
+	display: block;
+	width: 100%;
+	max-width: 560px;
+	height: auto;
+}
+
+.purgekit-chart__grid {
+	stroke: #dcdcde;
+	stroke-width: 1;
+}
+
+.purgekit-chart__tick {
+	fill: #646970;
+	font-size: 10px;
+}
+
+.purgekit-chart__line {
+	stroke: #2271b1;
+}
+
+.purgekit-chart__dot {
+	fill: #2271b1;
+}
+
+.purgekit-figures {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	gap: 20px 28px;
+	margin-top: 12px;
+}
+
+.purgekit-figure__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+
+.purgekit-figure__head h4 {
+	margin: 0;
+}
+
+.purgekit-figure__purges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 14px;
+	margin: 0;
+}
+
+.purgekit-figure__tier {
+	margin: 0 0 4px;
+}

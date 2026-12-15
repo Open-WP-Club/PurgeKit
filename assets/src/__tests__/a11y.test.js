@@ -4,6 +4,7 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import * as api from '../api';
 import Dashboard from '../components/Dashboard';
 import Health from '../components/Health';
+import Charts from '../components/Charts';
 
 expect.extend( toHaveNoViolations );
 jest.mock( '../api' );
@@ -31,5 +32,19 @@ test( 'Health has no detectable accessibility violations', async () => {
 	api.getHealth.mockResolvedValue( { worst: 'critical', networked: false, checks: [ { id: 'secrets_unreadable', status: 'critical', label: 'Saved API keys cannot be read', description: 'Enter them again.', tab: 'settings' }, { id: 'cron', status: 'good', label: 'WP-Cron runs', description: 'Fine.' } ] } );
 	const { container } = render( <Health goTo={ () => {} } /> );
 	expect( await screen.findByText( /Saved API keys cannot be read/i ) ).toBeInTheDocument();
+	expect( await axe( container ) ).toHaveNoViolations();
+} );
+
+test( 'Charts have no detectable accessibility violations', async () => {
+	api.getLayers.mockResolvedValue( [ { id: 'redis', label: 'Redis', tier: 10, tier_label: 'Object cache', detected: true } ] );
+	api.getLayerStats.mockResolvedValue( {
+		days: 30,
+		layers: { redis: { purges: 5, failed: 1, avg_ms: 20, slowest_ms: 40, success_rate: 83 } },
+		metrics: { redis: [ { label: 'Hit rate', value: '90%', percent: 90, meter: 'quality' }, { label: 'Keys', value: '1,200' } ] },
+		series: { redis: { 'Hit rate': [ [ 1000, 80 ], [ 90000, 90 ] ], Keys: [ [ 1000, 900 ], [ 90000, 1200 ] ] } },
+	} );
+	api.getCompare.mockResolvedValue( { probe: { total: 4, cached: 3, percent: 75, pages: [] }, probe_series: [ [ 1000, 50 ], [ 90000, 75 ] ] } );
+	const { container } = render( <Charts goTo={ () => {} } /> );
+	expect( await screen.findByRole( 'img', { name: /hit rate over the last/i } ) ).toBeInTheDocument();
 	expect( await axe( container ) ).toHaveNoViolations();
 } );

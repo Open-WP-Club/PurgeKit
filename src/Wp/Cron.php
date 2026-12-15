@@ -38,6 +38,8 @@ final class Cron {
 		private mixed $digest = null
 	) {}
 
+	private bool $rebaseline_queued = false;
+
 	public function register(): void {
 		add_filter( 'cron_schedules', array( $this, 'schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected
 		add_action( self::FLUSH, array( $this, 'run_flush' ) );
@@ -45,6 +47,14 @@ final class Cron {
 		add_action( self::PRUNE, array( $this, 'run_prune' ) );
 		add_action( self::SAMPLE, array( $this, 'run_sample' ) );
 		add_action( self::DIGEST, array( $this, 'run_digest' ) );
+		// File changes are seen without waiting for the hourly scan: a plugin or theme added, updated or deleted in wp-admin
+		// (the scan afterwards records the new files so the hourly job does not report them a second time), a save in the
+		// file editors, and a scan every few minutes while somebody is in wp-admin (FTP, git and deploys).
+		foreach ( array( 'switch_theme', 'activated_plugin', 'deactivated_plugin', 'deleted_plugin', 'deleted_theme', 'upgrader_process_complete' ) as $hook ) {
+			add_action( $hook, array( $this, 'rebaseline' ) );
+		}
+		add_action( 'shutdown', array( $this, 'scan_after_editor_save' ), 5 );
+		add_action( 'admin_init', array( $this, 'scan_in_admin' ) );
 		// Pick up mode/schedule changes made outside the settings UI (WP-CLI, direct option writes).
 		foreach ( array( 'mode', 'schedule' ) as $key ) {
 			$option = WpStore::PREFIX . $key;
@@ -100,6 +110,41 @@ final class Cron {
 		if ( $this->scanner->scan() ) {
 			$this->queue->add( Change::siteWide( 'files' ) );
 		}
+	}
+
+	/** Records the files as they are at the end of this request, after WordPress has finished writing them. */
+	public function rebaseline(): void {
+		if ( ! $this->rebaseline_queued ) {
+			$this->rebaseline_queued = true;
+			add_action(
+				'shutdown',
+				function (): void {
+					$this->scanner->scan();
+				},
+				5
+			);
+		}
+	}
+
+	/** The Theme File Editor and Plugin File Editor save through admin-ajax and fire no hook of their own. */
+	public function scan_after_editor_save(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only decides whether to look at the files; WordPress checks the nonce and capability before it writes.
+		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( (string) $_POST['action'] ) ) : '';
+		if ( ! wp_doing_ajax() || 'edit-theme-plugin-file' !== $action || ! ( current_user_can( 'edit_plugins' ) || current_user_can( 'edit_themes' ) ) ) {
+			return;
+		}
+		$this->run_scan();
+	}
+
+	public function scan_in_admin(): void {
+		if ( wp_doing_ajax() || wp_doing_cron() || ! current_user_can( apply_filters( 'purgekit_capability', 'manage_options' ) ) ) {
+			return;
+		}
+		if ( false !== get_transient( 'purgekit_admin_scan' ) ) {
+			return;
+		}
+		set_transient( 'purgekit_admin_scan', 1, max( 60, (int) apply_filters( 'purgekit_admin_scan_interval', 5 * MINUTE_IN_SECONDS ) ) );
+		$this->run_scan();
 	}
 
 	public function run_sample(): void {

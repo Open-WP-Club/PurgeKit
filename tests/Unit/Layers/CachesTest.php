@@ -155,7 +155,7 @@ final class CachesTest extends TestCase {
 	public function test_asset_layers_need_the_plugin_and_the_switch(): void {
 		$on  = $this->assets( true );
 		$off = $this->assets( false );
-		$this->assertSame( array( 'elementor-files', 'divi-static', 'beaver-builder-assets', 'autoptimize', 'perfmatters', 'oxygen-universal-css' ), array_keys( $on ) );
+		$this->assertSame( array( 'elementor-files', 'divi-static', 'beaver-builder-assets', 'autoptimize', 'perfmatters', 'spectra', 'fast-velocity-minify', 'oxygen-universal-css' ), array_keys( $on ) );
 		$this->assertTrue( $on['autoptimize']->detect(), 'The stand-in class is loaded.' );
 		$this->assertFalse( $on['elementor-files']->detect(), 'Elementor is not installed here.' );
 		$this->assertTrue( $off['autoptimize']->detect(), 'Shown whenever installed, switch or not.' );

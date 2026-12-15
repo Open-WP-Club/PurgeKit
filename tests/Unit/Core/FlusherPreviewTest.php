@@ -90,13 +90,13 @@ final class FlusherPreviewTest extends TestCase {
 
 	public function test_preview_caps_the_listed_urls_but_reports_the_total(): void {
 		$f    = $this->flusher();
-		$urls = array_map( static fn( $i ) => "https://site.test/$i", range( 1, 120 ) );
+		$urls = array_map( static fn( $i ) => "https://site.test/$i", range( 1, 90 ) );
 		$this->queue->add( Change::forUrls( 'post', $urls ) );
 		$p = $f->preview();
 		$this->assertCount( Flusher::PREVIEW_URL_CAP, $p['urls'] );
-		$this->assertSame( 120, $p['urls_total'] );
+		$this->assertSame( 90, $p['urls_total'] );
 		$this->assertCount( Flusher::PREVIEW_URL_CAP, $p['jobs'][0]['urls'] );
-		$this->assertSame( 120, $p['jobs'][0]['urls_total'] );
+		$this->assertSame( 90, $p['jobs'][0]['urls_total'] );
 	}
 
 	public function test_preview_names_rules_layers_and_skipped_changes(): void {
