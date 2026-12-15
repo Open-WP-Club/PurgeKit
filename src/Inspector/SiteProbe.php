@@ -76,6 +76,7 @@ final class SiteProbe {
 				'evidence' => array_slice( array_map( 'strval', (array) ( $r['evidence'] ?? array() ) ), 0, 3 ),
 				'reasons'  => array_slice( $reasons, 0, 3 ),
 				'message'  => (string) ( $r['message'] ?? '' ),
+				'assets'   => array_values( array_map( 'strval', (array) ( $r['assets'] ?? array() ) ) ),
 			);
 		}
 		$percent  = $total > 0 ? round( 100 * $cached / $total, 1 ) : 0.0;

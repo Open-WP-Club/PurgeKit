@@ -2,6 +2,7 @@
 namespace PurgeKit\Rest;
 
 use PurgeKit\Core\HttpResponse;
+use PurgeKit\Wp\AssetUsage;
 use PurgeKit\Wp\CompareData;
 use PurgeKit\Wp\ProbeTargets;
 
@@ -72,6 +73,7 @@ final class CompareController extends AbstractController {
 		$this->services->probe->runFromBrowser( $reports, time() );
 		return array(
 			'probe'        => $this->services->probe->latest(),
+			'assets'       => AssetUsage::rows( $this->services, $this->services->probe->latest() ),
 			'probe_series' => $this->services->probe->series(),
 		);
 	}
@@ -100,6 +102,7 @@ final class CompareController extends AbstractController {
 			'probe_series'  => $this->services->probe->series(),
 			'probe_enabled' => $this->services->settings->siteProbe(),
 			'probe_urls'    => ProbeTargets::urls(),
+			'assets'        => AssetUsage::rows( $this->services, $this->services->probe->latest() ),
 		);
 	}
 
@@ -108,6 +111,7 @@ final class CompareController extends AbstractController {
 		$this->services->probe->run( ProbeTargets::urls(), time(), true );
 		return array(
 			'probe'        => $this->services->probe->latest(),
+			'assets'       => AssetUsage::rows( $this->services, $this->services->probe->latest() ),
 			'probe_series' => $this->services->probe->series(),
 		);
 	}

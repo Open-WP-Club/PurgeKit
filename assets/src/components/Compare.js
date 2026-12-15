@@ -140,6 +140,53 @@ function Bars( { rows, field, kind, title } ) {
 	);
 }
 
+/** Plugins that generate files: installed or not, and whether the checked pages load their files. */
+function Assets( { rows, checked } ) {
+	if ( ! rows || rows.length === 0 ) {
+		return null;
+	}
+	const cell = ( r ) => {
+		if ( ! r.installed ) {
+			return <Badge tone="muted">{ __( 'Not installed', 'purgekit' ) }</Badge>;
+		}
+		if ( r.seen === null ) {
+			return <span className="purgekit-layer__when">{ checked ? __( 'No page could be read', 'purgekit' ) : __( 'Not checked yet', 'purgekit' ) }</span>;
+		}
+		const tone = r.seen === 0 ? 'warn' : r.seen === r.total ? 'ok' : 'muted';
+		return (
+			<>
+				<Badge tone={ tone }>{ r.seen === 0 ? __( 'Not seen', 'purgekit' ) : __( 'In use', 'purgekit' ) }</Badge>{ ' ' }
+				<span className="purgekit-layer__when">{ sprintf( /* translators: 1: pages that load its files, 2: pages checked */ __( 'files loaded by %1$d of %2$d pages', 'purgekit' ), r.seen, r.total ) }</span>
+			</>
+		);
+	};
+	return (
+		<Group title={ __( 'Optimisation files', 'purgekit' ) }>
+			<p className="purgekit-setting__help">
+				{ __( 'Page builders and optimisers write CSS and JavaScript files and point your pages at them. If a checked page loads files from a plugin’s folder, that plugin is working for visitors. “Not seen” on an installed plugin means none of the checked pages used it: the feature may be off, or the files are not needed on those pages. The first 200 KB of each page is read.', 'purgekit' ) }
+			</p>
+			<div className="purgekit-table-scroll">
+				<table className="widefat striped purgekit-compare">
+					<thead>
+						<tr>
+							<th scope="col">{ __( 'Plugin', 'purgekit' ) }</th>
+							<th scope="col">{ __( 'In your page HTML', 'purgekit' ) }</th>
+						</tr>
+					</thead>
+					<tbody>
+						{ rows.map( ( r ) => (
+							<tr key={ r.id }>
+								<th scope="row">{ r.label }</th>
+								<td>{ cell( r ) }</td>
+							</tr>
+						) ) }
+					</tbody>
+				</table>
+			</div>
+		</Group>
+	);
+}
+
 function Pages( { data, onRun, running, onBrowser, browserRunning, browserNote, goTo } ) {
 	const probe = data.probe;
 	return (
@@ -216,7 +263,7 @@ export default function Compare( { goTo = () => {} } ) {
 		setRunning( true );
 		try {
 			const r = await runProbe();
-			setData( ( d ) => ( { ...d, probe: r.probe, probe_series: r.probe_series } ) );
+			setData( ( d ) => ( { ...d, probe: r.probe, probe_series: r.probe_series, assets: r.assets || d.assets } ) );
 		} catch ( e ) {
 			setError( e.message );
 		}
@@ -232,7 +279,7 @@ export default function Compare( { goTo = () => {} } ) {
 				setBrowserNote( __( 'This browser could not read the pages. That happens when wp-admin and the site are on different addresses, or the connection dropped.', 'purgekit' ) );
 			} else {
 				const r = await sendBrowserProbe( reports );
-				setData( ( d ) => ( { ...d, probe: r.probe, probe_series: r.probe_series } ) );
+				setData( ( d ) => ( { ...d, probe: r.probe, probe_series: r.probe_series, assets: r.assets || d.assets } ) );
 				if ( failed > 0 ) {
 					setBrowserNote( sprintf( /* translators: %d: number of pages */ __( '%d pages could not be read by this browser and were left out.', 'purgekit' ), failed ) );
 				}
@@ -297,6 +344,8 @@ export default function Compare( { goTo = () => {} } ) {
 			) }
 
 			<Pages data={ data } onRun={ run } running={ running } onBrowser={ runInBrowser } browserRunning={ browserRunning } browserNote={ browserNote } goTo={ goTo } />
+
+			<Assets rows={ data.assets } checked={ !! data.probe } />
 		</div>
 	);
 }

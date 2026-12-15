@@ -101,6 +101,7 @@ final class Cacheability {
 			'cookies'  => $this->cookieNames( $first ),
 			'first'    => $this->summary( $first ),
 			'second'   => $this->summary( $second ),
+			'assets'   => AssetMarkers::scan( $second->body ),
 		);
 	}
 

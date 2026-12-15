@@ -4,7 +4,7 @@ Tags: cache, purge cache, clear cache, cloudflare, varnish
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.6.2
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,6 +99,9 @@ When you configure CDN77, PurgeKit sends your API token and either a "purge ever
 Varnish purge requests and cache warming only go to your own site and server.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: Compare tab, Optimisation files. Lists Perfmatters, Autoptimize, Fast Velocity Minify, Elementor, Divi, Beaver Builder, Spectra and Oxygen, and for each one whether it is installed and how many of the checked pages load its files (found in the page HTML), so you can see it works for visitors. PHP OPcache, the object cache and transients leave nothing in the HTML; their figures are on the Charts tab.
 
 = 0.6.2 =
 * Fix: Cloudflare's DYNAMIC status (its default for HTML pages) no longer makes a page "Not cached". It is shown as a note, and the page is "Not answered by a cache" unless something is known to have cached it, because Cloudflare says nothing about a page cache on your own server.
