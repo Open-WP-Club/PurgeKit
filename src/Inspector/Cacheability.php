@@ -186,7 +186,8 @@ final class Cacheability {
 		// What Cloudflare says about it.
 		$cf = strtoupper( $this->value( $h, 'cf-cache-status' ) );
 		if ( 'DYNAMIC' === $cf ) {
-			$add( self::BLOCKER, 'cloudflare', 'Cloudflare marks this page DYNAMIC: it does not cache HTML unless a Cache Rule says "Cache everything" or Automatic Platform Optimization is on.' );
+			// Only a warning: DYNAMIC is Cloudflare's default for HTML, and says nothing about a cache on the server behind it.
+			$add( self::WARNING, 'cloudflare', 'Cloudflare marks this page DYNAMIC: it does not cache HTML unless a Cache Rule says "Cache everything" or Automatic Platform Optimization is on. That is its default, and it says nothing about a page cache on your own server.' );
 		} elseif ( 'BYPASS' === $cf ) {
 			$add( self::BLOCKER, 'cloudflare', 'Cloudflare BYPASSED its cache for this page, because of a cookie, Cache-Control: private or no-store, or a rule.' );
 		}

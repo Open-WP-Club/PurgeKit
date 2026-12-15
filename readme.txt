@@ -4,7 +4,7 @@ Tags: cache, purge cache, clear cache, cloudflare, varnish
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,6 +99,9 @@ When you configure CDN77, PurgeKit sends your API token and either a "purge ever
 Varnish purge requests and cache warming only go to your own site and server.
 
 == Changelog ==
+
+= 0.6.2 =
+* Fix: Cloudflare's DYNAMIC status (its default for HTML pages) no longer makes a page "Not cached". It is shown as a note, and the page is "Not answered by a cache" unless something is known to have cached it, because Cloudflare says nothing about a page cache on your own server.
 
 = 0.6.1 =
 * Fix: a page that a firewall or bot protection answers with HTTP 401, 403 or 429 is no longer reported as "Not cached". It is shown as "Blocked, could not check" and left out of the share of cached pages, because the answer says nothing about the cache. The no-store header of the error page is no longer blamed on the site.

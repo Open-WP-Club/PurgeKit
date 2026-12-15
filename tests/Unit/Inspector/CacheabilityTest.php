@@ -137,7 +137,7 @@ final class CacheabilityTest extends TestCase {
 		$c = $this->checker();
 		$this->http->queue( $this->page( array( 'cf-cache-status' => 'DYNAMIC' ) ), $this->page( array( 'cf-cache-status' => 'DYNAMIC' ) ) );
 		$r = $c->check( 'https://a.test/' );
-		$this->assertSame( Cacheability::BLOCKED, $r['verdict'] );
+		$this->assertSame( Cacheability::UNCERTAIN, $r['verdict'], 'DYNAMIC is Cloudflare\'s default; the server behind it may still cache.' );
 		$this->assertStringContainsString( 'Cache everything', json_encode( $r ) );
 
 		$c = $this->checker();
