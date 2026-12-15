@@ -1130,18 +1130,17 @@ test( 'Compare explains a blocked server check and can check with the visitor’
 	expect( await screen.findByText( /by your browser/ ) ).toBeInTheDocument();
 } );
 
-test( 'Compare lists every file-making plugin and whether the pages load its files', async () => {
+test( 'Compare lists the installed file-making plugins and whether the pages load its files', async () => {
 	api.getCompare.mockResolvedValue( { ...COMPARE, assets: [
-		{ id: 'perfmatters', label: 'Perfmatters', installed: true, seen: 5, total: 6 },
-		{ id: 'autoptimize', label: 'Autoptimize', installed: true, seen: 0, total: 6 },
-		{ id: 'spectra', label: 'Spectra', installed: false, seen: 0, total: 6 },
-		{ id: 'divi-static', label: 'Divi', installed: true, seen: null, total: 0 },
+		{ id: 'perfmatters', label: 'Perfmatters', seen: 5, total: 6 },
+		{ id: 'autoptimize', label: 'Autoptimize', seen: 0, total: 6 },
+		{ id: 'divi-static', label: 'Divi', seen: null, total: 0 },
 	] } );
 	render( <Compare /> );
 	const perf = ( await screen.findByRole( 'rowheader', { name: 'Perfmatters' } ) ).closest( 'tr' );
 	expect( within( perf ).getByText( 'In use' ) ).toBeInTheDocument();
 	expect( within( perf ).getByText( 'files loaded by 5 of 6 pages' ) ).toBeInTheDocument();
 	expect( within( screen.getByRole( 'rowheader', { name: 'Autoptimize' } ).closest( 'tr' ) ).getByText( 'Not seen' ) ).toBeInTheDocument();
-	expect( within( screen.getByRole( 'rowheader', { name: 'Spectra' } ).closest( 'tr' ) ).getByText( 'Not installed' ) ).toBeInTheDocument();
+	expect( screen.queryByText( 'Spectra' ) ).not.toBeInTheDocument();
 	expect( within( screen.getByRole( 'rowheader', { name: 'Divi' } ).closest( 'tr' ) ).getByText( 'No page could be read' ) ).toBeInTheDocument();
 } );

@@ -140,15 +140,12 @@ function Bars( { rows, field, kind, title } ) {
 	);
 }
 
-/** Plugins that generate files: installed or not, and whether the checked pages load their files. */
+/** The installed plugins that generate files, and whether the checked pages load their files. */
 function Assets( { rows, checked } ) {
 	if ( ! rows || rows.length === 0 ) {
 		return null;
 	}
 	const cell = ( r ) => {
-		if ( ! r.installed ) {
-			return <Badge tone="muted">{ __( 'Not installed', 'purgekit' ) }</Badge>;
-		}
 		if ( r.seen === null ) {
 			return <span className="purgekit-layer__when">{ checked ? __( 'No page could be read', 'purgekit' ) : __( 'Not checked yet', 'purgekit' ) }</span>;
 		}
@@ -163,7 +160,7 @@ function Assets( { rows, checked } ) {
 	return (
 		<Group title={ __( 'Optimisation files', 'purgekit' ) }>
 			<p className="purgekit-setting__help">
-				{ __( 'Page builders and optimisers write CSS and JavaScript files and point your pages at them. If a checked page loads files from a plugin’s folder, that plugin is working for visitors. “Not seen” on an installed plugin means none of the checked pages used it: the feature may be off, or the files are not needed on those pages. The first 200 KB of each page is read.', 'purgekit' ) }
+				{ __( 'Page builders and optimisers write CSS and JavaScript files and point your pages at them. If a checked page loads files from a plugin’s folder, that plugin is working for visitors. “Not seen” means none of the checked pages used it: the feature may be off, or the files are not needed on those pages. The first 200 KB of each page is read.', 'purgekit' ) }
 			</p>
 			<div className="purgekit-table-scroll">
 				<table className="widefat striped purgekit-compare">
