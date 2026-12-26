@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  # The release package workflow runs these checks before it builds.
+  workflow_call:
 jobs:
   php:
     runs-on: ubuntu-latest

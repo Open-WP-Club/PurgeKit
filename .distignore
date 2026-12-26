@@ -1,0 +1,24 @@
+# Files left out of the plugin zip built by the release workflow: it ships
+# purgekit.php, uninstall.php, readme.txt, src/, build/ and vendor/.
+.git
+.github
+.gitignore
+.distignore
+.wp-env.json
+.DS_Store
+node_modules
+/README.md
+/assets
+/bin
+/tests
+/composer.json
+/composer.lock
+/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/jest.config.js
+/playwright.config.js
+/phpcs.xml.dist
+/phpstan.neon.dist
+/phpunit.xml.dist
+/phpunit-integration.xml.dist
