@@ -1,8 +1,8 @@
 === PurgeKit ===
 Contributors: mrgkanev, openwpclub
 Tags: cache, purge cache, clear cache, cloudflare, varnish
-Requires at least: 6.6
-Tested up to: 7.1
+Requires at least: 6.8
+Tested up to: 7.1.4
 Requires PHP: 8.2
 Stable tag: 0.7.2
 License: GPLv2 or later

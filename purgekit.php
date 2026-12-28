@@ -6,11 +6,12 @@
  * Author:            Open WP Club
  * Author URI:        https://openwpclub.com
  * Version:           0.7.2
- * Requires at least: 6.6
+ * Requires at least: 6.8
  * Requires PHP:      8.2
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       purgekit
+ * Tested up to: 7.1.4
  *
  * @package PurgeKit
  */
