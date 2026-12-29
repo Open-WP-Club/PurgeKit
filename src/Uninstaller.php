@@ -20,14 +20,30 @@ final class Uninstaller {
 					restore_current_blog();
 				}
 			}
-			delete_site_option( Wp\NetworkStore::OPTION );
+			// The network settings follow the main site's choice.
+			if ( ! $this->keeps_main_site() ) {
+				delete_site_option( Wp\NetworkStore::OPTION );
+			}
 			return;
 		}
 		$this->clean_site();
 	}
 
+	private function keeps_main_site(): bool {
+		switch_to_blog( get_main_site_id() );
+		try {
+			return ! empty( get_option( Wp\WpStore::PREFIX . 'keep_data' )['v'] );
+		} finally {
+			restore_current_blog();
+		}
+	}
+
 	private function clean_site(): void {
 		global $wpdb;
+		// The site owner chose to keep the data ("Keep data when the plugin is deleted").
+		if ( ! empty( get_option( Wp\WpStore::PREFIX . 'keep_data' )['v'] ) ) {
+			return;
+		}
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}purgekit_history" );
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'purgekit_' ) . '%' ) );

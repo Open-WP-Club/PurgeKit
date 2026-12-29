@@ -61,6 +61,9 @@ export default function General( { form } ) {
 				</Setting>
 				<ToggleSetting id="pk-verify" label={ __( 'Check the home page and purged pages after a flush', 'purgekit' ) } help={ __( 'Fetches up to three own pages once the purge is done and says in the result and in History whether a cache layer still serves a stale copy.', 'purgekit' ) } checked={ !! s.verify_after_flush } onChange={ set( 'verify_after_flush' ) } locked={ locked( 'verify_after_flush' ) } />
 			</Group>
+			<Group title={ __( 'Uninstall', 'purgekit' ) }>
+				<ToggleSetting id="pk-keep-data" label={ __( 'Keep data when the plugin is deleted', 'purgekit' ) } help={ __( 'When off, deleting the plugin from the Plugins screen also removes its settings, history and saved keys.', 'purgekit' ) } checked={ !! s.keep_data } onChange={ set( 'keep_data' ) } locked={ false } />
+			</Group>
 		</>
 	);
 }
