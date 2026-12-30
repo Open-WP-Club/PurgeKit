@@ -7,3 +7,6 @@ build/
 .auth/
 test-results/
 playwright-report/
+.DS_Store
+coverage/
+.phpunit.cache/
